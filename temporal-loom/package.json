@@ -1,0 +1,40 @@
+{
+  "name": "vulnix-temporal-monitor",
+  "version": "2.0.0",
+  "description": "High-resolution, DPI-aware reusable TVA Temporal Monitor web component inspired by Marvel's Loki series.",
+  "type": "module",
+  "main": "./src/temporal-monitor.js",
+  "module": "./src/temporal-monitor.js",
+  "types": "./src/temporal-monitor.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/temporal-monitor.d.ts",
+      "import": "./src/temporal-monitor.js",
+      "default": "./src/temporal-monitor.js"
+    },
+    "./bundle": "./dist/temporal-monitor.bundle.js"
+  },
+  "files": [
+    "src",
+    "dist",
+    "examples",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build-bundle.mjs",
+    "serve": "python -m http.server 8080",
+    "verify": "node scripts/verify.mjs"
+  },
+  "keywords": [
+    "loki",
+    "tva",
+    "temporal-monitor",
+    "sacred-timeline",
+    "temporal-loom",
+    "web-component",
+    "crt",
+    "canvas",
+    "retro-futuristic"
+  ],
+  "license": "MIT"
+}

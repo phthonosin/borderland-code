@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Borderland Protocol{% endblock %}
+{% block page %}dashboard{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}?v=5">
+{% endblock %}
+{% block nav %}
+<span class="nav-team"><span class="status-dot"></span>{{ team.name }}</span>
+<form method="post" action="{{ url_for('main.logout') }}" class="inline-form">
+  <button type="submit" class="link-btn nav-ghost">Log out</button>
+</form>
+{% endblock %}
+{% block content %}
+<section class="event-bar" id="event-bar">
+  <div class="event-bar-left">
+    <span class="panel-kicker live-kicker"><span class="status-dot" aria-hidden="true"></span>LIVE EVENT // PHASE STATUS</span>
+    <div class="phase-name" id="phase-name">Loading...</div>
+  </div>
+  <div class="phase-timer" id="phase-timer"></div>
+</section>
+
+<section class="stats" aria-label="Team status">
+  <div class="stat">
+    <div class="stat-top"><div class="label">Points</div><span class="stat-idx">01</span></div>
+    <div class="value mono" id="points">-</div>
+    <div class="stat-foot">Arena score</div>
+  </div>
+  <div class="stat visa">
+    <div class="stat-top"><div class="label">Visa</div><span class="stat-idx">02</span></div>
+    <div class="value mono" id="visa">--:--</div>
+    <div class="stat-foot">Time remaining</div>
+  </div>
+  <div class="stat">
+    <div class="stat-top"><div class="label">Visa state</div><span class="stat-idx">03</span></div>
+    <div class="value small" id="visa-status">-</div>
+    <div class="stat-foot">Current status</div>
+  </div>
+</section>
+
+<div id="active-banner"></div>
+<div id="flash"></div>
+<div class="board-head">
+  <div>
+    <div class="panel-kicker">CHALLENGE DECK</div>
+    <h2 class="board-title">Arena Cards</h2>
+  </div>
+  <p class="board-hint">Open cards are live. Select a card to enter its challenge.</p>
+</div>
+<section id="cards" class="cards-wrap"></section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='dashboard.js') }}?v=4"></script>
+{% endblock %}

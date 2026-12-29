@@ -1,0 +1,42 @@
+{% extends "admin_base.html" %}
+{% block title %}Confirm - Admin - Borderland Protocol{% endblock %}
+{% block page %}admin{% endblock %}
+{% block nav %}
+<a href="{{ url_for('admin.index') }}">Admin</a>
+<a href="{{ url_for('admin.gm_script') }}">GM script</a>
+<a href="{{ url_for('admin.export') }}">Export JSON</a>
+<a class="nav-link" href="{{ url_for('main.scoreboard') }}" target="_blank" rel="noopener">Scoreboard</a>
+<form method="post" action="{{ url_for('admin.admin_logout') }}" class="inline-form">
+  <button type="submit" class="link-btn">Log out</button>
+</form>
+{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel-kicker"><span class="pulse-dot mini"></span> ORGANIZER CONTROL // CONFIRM ACTION</div>
+  <h1>Confirm: {{ title }}</h1>
+  <div class="alert warn">{{ summary }}</div>
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+  <form method="post" action="{{ url_for('admin.confirm_action') }}" class="stack">
+    <input type="hidden" name="action" value="{{ action }}">
+    {% for k, v in fields %}
+    <input type="hidden" name="{{ k }}" value="{{ v }}">
+    {% endfor %}
+    <input type="hidden" name="confirmed" value="1">
+    {% if totp_configured %}
+    <label>Authenticator code (6 digits)
+      <input type="text" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required autofocus>
+    </label>
+    <p class="muted small">Open your authenticator app for Borderland Protocol and enter the current 6-digit code. Each code can be used once.</p>
+    {% else %}
+    <label>Admin password (TOTP not configured)
+      <input type="password" name="code" autocomplete="current-password" required autofocus>
+    </label>
+    <p class="muted small">Set <code>ADMIN_TOTP_SECRET</code> to require an authenticator code instead.</p>
+    {% endif %}
+    <div class="row">
+      <button class="btn danger" type="submit">Confirm {{ title }}</button>
+      <a class="btn alt" href="{{ url_for('admin.index') }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

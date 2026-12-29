@@ -1,0 +1,19 @@
+{% extends "admin_base.html" %}
+{% block title %}Admin login - Borderland Protocol{% endblock %}
+{% block page %}admin_login{% endblock %}
+{% block content %}
+<div class="admin-card">
+  <h1>Organizer login</h1>
+  <p class="muted">Enter the admin password to control the event clock, teams, codes and scoring.</p>
+  {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+  <form method="post" class="stack">
+    <label>Admin password
+      <input type="password" name="password" autocomplete="current-password" placeholder="••••••••" required autofocus>
+    </label>
+    <button class="btn primary btn-glow" type="submit">
+      <span>Enter admin console</span>
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </form>
+</div>
+{% endblock %}

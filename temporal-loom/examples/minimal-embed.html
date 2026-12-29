@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minimal Temporal Monitor Embed</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #0d0a07;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+    }
+    temporal-monitor {
+      max-width: 980px;
+    }
+  </style>
+</head>
+<body>
+  <temporal-monitor
+    id="monitor"
+    mode="sacred-timeline"
+    theme="tva-amber"
+    bezel="crt"
+    redline="0.75">
+  </temporal-monitor>
+
+  <script src="../dist/temporal-monitor.bundle.js"></script>
+  <script>
+    const mon = document.getElementById('monitor');
+    setTimeout(() => {
+      mon.triggerNexusEvent({
+        label: 'NX-2099',
+        realityCode: 'EARTH-928',
+        location: 'NUEVA YORK // 2099 AD',
+      });
+    }, 1500);
+  </script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Borderland Protocol">
+  <defs>
+    <linearGradient id="bpf-chrome" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6f8fc"/>
+      <stop offset="38%" stop-color="#9ca6b8"/>
+      <stop offset="72%" stop-color="#282d38"/>
+      <stop offset="100%" stop-color="#dce3ee"/>
+    </linearGradient>
+    <linearGradient id="bpf-metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#606a7c"/>
+      <stop offset="52%" stop-color="#1e222b"/>
+      <stop offset="100%" stop-color="#0d0f15"/>
+    </linearGradient>
+    <linearGradient id="bpf-red" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffb8a3"/>
+      <stop offset="45%" stop-color="#ff281b"/>
+      <stop offset="100%" stop-color="#8e070a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Solid obsidian badge backdrop for crisp contrast on light or dark tabs -->
+  <circle cx="32" cy="32" r="31" fill="#060103"/>
+
+  <!-- Segmented crimson laser ring -->
+  <g fill="none" stroke="url(#bpf-red)" stroke-width="3.1" stroke-linecap="round">
+    <path d="M 38.5 6.8 A 26 26 0 0 1 57.2 25.5"/>
+    <path d="M 57.2 38.5 A 26 26 0 0 1 38.5 57.2"/>
+    <path d="M 25.5 57.2 A 26 26 0 0 1 6.8 38.5"/>
+    <path d="M 6.8 25.5 A 26 26 0 0 1 25.5 6.8"/>
+  </g>
+
+  <!-- Cardinal crimson laser dots -->
+  <g fill="#ff452c">
+    <circle cx="32" cy="5.2" r="2.2"/>
+    <circle cx="58.8" cy="32" r="2.2"/>
+    <circle cx="32" cy="58.8" r="2.2"/>
+    <circle cx="5.2" cy="32" r="2.2"/>
+  </g>
+
+  <!-- Armored gunmetal Spade silhouette -->
+  <path
+    d="M 32 11.2
+       C 36.6 16.8 44.5 24.4 48.0 29.5
+       C 50.2 33.2 49.0 38.2 45.4 41.0
+       C 42.2 43.4 37.0 43.0 34.0 40.0
+       L 36.8 49.0
+       L 39.8 52.0
+       L 24.2 52.0
+       L 27.2 49.0
+       L 30.0 40.0
+       C 27.0 43.0 21.8 43.4 18.6 41.0
+       C 15.0 38.2 13.8 33.2 16.0 29.5
+       C 19.5 24.4 27.4 16.8 32 11.2
+       Z"
+    fill="url(#bpf-metal)"
+    stroke="url(#bpf-chrome)"
+    stroke-width="2"
+    stroke-linejoin="round"
+  />
+
+  <!-- Glowing crimson Diamond core + horizon slash -->
+  <polygon points="32,20.5 40.6,31.5 32,42.5 23.4,31.5" fill="url(#bpf-red)"/>
+  <polygon points="32,24.4 37.6,31.5 32,38.6 26.4,31.5" fill="#ff7354"/>
+  <rect x="10" y="30.5" width="44" height="2" rx="1" fill="#ff4e32" opacity="0.9"/>
+  <circle cx="32" cy="31.5" r="2.4" fill="#ffffff"/>
+</svg>

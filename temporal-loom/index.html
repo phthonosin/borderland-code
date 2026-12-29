@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TVA Temporal Monitor — High-Resolution Reusable Web Component</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-room: #0e0b08;
+      --bg-desk: #17120e;
+      --surface: #1f1914;
+      --surface-alt: #282019;
+      --border: rgba(245, 168, 52, 0.24);
+      --border-strong: rgba(245, 168, 52, 0.5);
+      --text: #f5e6cc;
+      --text-dim: #a89377;
+      --amber: #f59e0b;
+      --amber-bright: #ffd37a;
+      --crimson: #ff3a44;
+      --emerald: #42e39c;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.12), transparent 52%),
+        linear-gradient(180deg, var(--bg-room) 0%, #090705 100%);
+      color: var(--text);
+      font-family: "IBM Plex Mono", Consolas, monospace;
+      line-height: 1.5;
+    }
+
+    .page {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .tva-badge {
+      padding: 6px 12px;
+      border: 2px solid var(--amber);
+      border-radius: 4px;
+      font-family: "Space Grotesk", system-ui, sans-serif;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.16em;
+      color: var(--amber-bright);
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.25);
+    }
+
+    h1 {
+      margin: 0;
+      font-family: "Space Grotesk", system-ui, sans-serif;
+      font-size: clamp(20px, 2.5vw, 28px);
+      letter-spacing: -0.01em;
+      color: #fff3da;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .stat-pill {
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--amber-bright);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(300px, 0.85fr);
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 1120px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .console-card {
+      background: linear-gradient(180deg, var(--surface) 0%, var(--bg-desk) 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .console-card h2 {
+      margin: 0 0 14px;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--amber-bright);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .ctrl-section {
+      margin-bottom: 16px;
+    }
+
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .ctrl-label strong {
+      color: var(--amber-bright);
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .btn-grid.three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    button.ctrl-btn {
+      appearance: none;
+      border: 1px solid #4d3f31;
+      background: var(--surface-alt);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    button.ctrl-btn:hover {
+      border-color: var(--amber);
+      color: #ffffff;
+    }
+
+    button.ctrl-btn:focus-visible {
+      outline: 2px solid var(--amber-bright);
+      outline-offset: 2px;
+    }
+
+    button.ctrl-btn.active {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: var(--amber);
+      color: var(--amber-bright);
+    }
+
+    button.ctrl-btn.danger {
+      background: rgba(255, 58, 68, 0.15);
+      border-color: rgba(255, 58, 68, 0.5);
+      color: #ffd4d7;
+    }
+
+    button.ctrl-btn.danger:hover {
+      background: rgba(255, 58, 68, 0.28);
+      border-color: var(--crimson);
+    }
+
+    button.ctrl-btn.emerald {
+      background: rgba(66, 227, 156, 0.12);
+      border-color: rgba(66, 227, 156, 0.45);
+      color: #cbffea;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--amber);
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .event-log {
+      height: 138px;
+      overflow-y: auto;
+      padding: 10px;
+      border-radius: 6px;
+      background: #0c0907;
+      border: 1px solid rgba(245, 168, 52, 0.2);
+      font-size: 11px;
+      color: #e6cfa9;
+    }
+
+    .event-entry {
+      padding: 2px 0;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+    }
+
+    .event-entry span.tag {
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    .section-head {
+      margin: 36px 0 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-family: "Space Grotesk", system-ui, sans-serif;
+      font-size: 19px;
+      color: #fff2d6;
+    }
+
+    .section-head p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    @media (max-width: 1080px) {
+      .gallery-grid { grid-template-columns: 1fr; }
+    }
+
+    .mini-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .mini-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 11px;
+      color: var(--amber-bright);
+    }
+
+    .mini-card-head code {
+      color: var(--text-dim);
+      font-size: 10px;
+    }
+
+    .code-panel {
+      margin-top: 28px;
+      background: #100c09;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      position: relative;
+    }
+
+    .code-panel pre {
+      margin: 0;
+      overflow-x: auto;
+      font-size: 12px;
+      color: #ffe2ad;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+    }
+
+    .hint-bar {
+      margin-top: 10px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand">
+        <div class="tva-badge">TVA</div>
+        <div>
+          <h1>Temporal Monitor &lt;temporal-monitor&gt;</h1>
+          <div class="subtitle">High-DPI / 4K Reusable Loki TVA Web Component — Sacred Timeline, Temporal Loom &amp; TemPad Suite</div>
+        </div>
+      </div>
+      <div class="pill-row">
+        <span class="stat-pill" id="dpr-pill">DPR: detecting...</span>
+        <span class="stat-pill">Zero Dependencies</span>
+        <span class="stat-pill">4K PNG Export Ready</span>
+      </div>
+    </header>
+
+    <section class="workspace">
+      <div>
+        <temporal-monitor
+          id="hero-monitor"
+          mode="sacred-timeline"
+          theme="tva-amber"
+          bezel="crt"
+          redline="0.76"
+          loom-load="64"
+          throughput="1.0"
+          scanlines="0.42"
+          unit-id="TVA-MON-04 // SEC-11"
+          timeline-id="EARTH-616 // SACRED TIMELINE"
+          auto-events="true"
+          interactive="true">
+        </temporal-monitor>
+        <div class="hint-bar">
+          Tip: Click any branch badge on screen to inspect &amp; reveal its <strong>[PRUNE]</strong> trigger, or double-click a branch to fire a Reset Charge.
+        </div>
+      </div>
+
+      <aside class="console-card">
+        <h2>TVA Analyst Control Deck</h2>
+
+        <div class="ctrl-section">
+          <div class="ctrl-label"><span>Display Mode</span></div>
+          <div class="btn-grid three" id="mode-controls">
+            <button class="ctrl-btn active" data-mode="sacred-timeline">Timeline</button>
+            <button class="ctrl-btn" data-mode="temporal-loom">Loom (S2)</button>
+            <button class="ctrl-btn" data-mode="tempad-terminal">TemPad</button>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="ctrl-label"><span>Phosphor Theme</span></div>
+          <div class="btn-grid" id="theme-controls">
+            <button class="ctrl-btn active" data-theme="tva-amber">TVA Amber (S1)</button>
+            <button class="ctrl-btn" data-theme="loom-emerald">Loom Emerald (S2)</button>
+            <button class="ctrl-btn" data-theme="tempad-copper">TemPad Copper</button>
+            <button class="ctrl-btn" data-theme="critical-crimson">Redline Alert</button>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="ctrl-label"><span>Hardware Bezel</span></div>
+          <div class="btn-grid three" id="bezel-controls">
+            <button class="ctrl-btn active" data-bezel="crt">Retro CRT</button>
+            <button class="ctrl-btn" data-bezel="minimal">Minimal</button>
+            <button class="ctrl-btn" data-bezel="none">Frameless</button>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="ctrl-label"><span>Timeline Actions</span></div>
+          <div class="btn-grid">
+            <button class="ctrl-btn" id="act-spawn">+ Spawn Branch</button>
+            <button class="ctrl-btn danger" id="act-nexus">⚡ Nexus Breach</button>
+            <button class="ctrl-btn danger" id="act-prune-all">☢ Prune All</button>
+            <button class="ctrl-btn emerald" id="act-stabilize">✦ Stabilize Loom</button>
+          </div>
+        </div>
+
+        <div class="ctrl-section">
+          <div class="ctrl-label">
+            <span>Redline Threshold</span>
+            <strong id="val-redline">0.76</strong>
+          </div>
+          <input type="range" id="rng-redline" min="0.45" max="0.92" step="0.01" value="0.76" />
+        </div>
+
+        <div class="ctrl-section">
+          <div class="ctrl-label">
+            <span>Temporal Loom Load</span>
+            <strong id="val-loom">64%</strong>
+          </div>
+          <input type="range" id="rng-loom" min="20" max="145" step="1" value="64" />
+        </div>
+
+        <div class="ctrl-section">
+          <div class="ctrl-label">
+            <span>CRT Scanlines</span>
+            <strong id="val-scanlines">0.42</strong>
+          </div>
+          <input type="range" id="rng-scanlines" min="0" max="1" step="0.02" value="0.42" />
+        </div>
+
+        <div class="ctrl-section">
+          <div class="ctrl-label"><span>Telemetry &amp; Export</span></div>
+          <div class="toggle-row">
+            <button class="ctrl-btn active" id="tog-auto">Auto-Events: ON</button>
+            <button class="ctrl-btn" id="tog-live-feed">External Stream: OFF</button>
+            <button class="ctrl-btn" id="act-export-4k">Download 4K PNG</button>
+          </div>
+        </div>
+
+        <div class="ctrl-section" style="margin-bottom: 0;">
+          <div class="ctrl-label"><span>DOM Event Bus</span></div>
+          <div class="event-log" id="event-log"></div>
+        </div>
+      </aside>
+    </section>
+
+    <div class="section-head">
+      <h2>Multi-Instance Reusability Showcase</h2>
+      <p>Three independent &lt;temporal-monitor&gt; instances running side-by-side with distinct themes, modes, and bezel styles.</p>
+    </div>
+
+    <section class="gallery-grid">
+      <div class="mini-card">
+        <div class="mini-card-head">
+          <span>DESK UNIT // S1 AMBER</span>
+          <code>bezel="minimal"</code>
+        </div>
+        <temporal-monitor
+          mode="sacred-timeline"
+          theme="tva-amber"
+          bezel="minimal"
+          unit-id="MOBIUS-DESK-02"
+          timeline-id="BRANCH-AUDIT"
+          scanlines="0.35">
+        </temporal-monitor>
+      </div>
+
+      <div class="mini-card">
+        <div class="mini-card-head">
+          <span>SUB-LEVEL // LOOM OVERLOAD</span>
+          <code>mode="temporal-loom"</code>
+        </div>
+        <temporal-monitor
+          mode="temporal-loom"
+          theme="loom-emerald"
+          bezel="minimal"
+          loom-load="112"
+          throughput="18.4"
+          unit-id="OB-WORKSHOP-09"
+          timeline-id="LOOM RING OVERLOAD">
+        </temporal-monitor>
+      </div>
+
+      <div class="mini-card">
+        <div class="mini-card-head">
+          <span>FIELD TEMPAD // FRAMELESS</span>
+          <code>bezel="none"</code>
+        </div>
+        <temporal-monitor
+          mode="tempad-terminal"
+          theme="tempad-copper"
+          bezel="none"
+          unit-id="TEMPAD-B15"
+          timeline-id="ROXXCART // 2050">
+        </temporal-monitor>
+      </div>
+    </section>
+
+    <section class="code-panel">
+      <button class="ctrl-btn copy-btn" id="btn-copy-snippet">Copy Embed Snippet</button>
+      <pre id="embed-snippet">&lt;!-- Works on HTTP, React, Vue, OBS, or direct file:// --&gt;
+&lt;script src="./dist/temporal-monitor.bundle.js"&gt;&lt;/script&gt;
+
+&lt;temporal-monitor
+  id="tva"
+  mode="sacred-timeline"
+  theme="tva-amber"
+  bezel="crt"
+  redline="0.76"&gt;
+&lt;/temporal-monitor&gt;
+
+&lt;script&gt;
+  const mon = document.getElementById('tva');
+  mon.triggerNexusEvent({ label: 'NX-2099', realityCode: 'EARTH-928' });
+  // Optional: feed external metrics or export 3840x2160 PNG
+  // mon.setData([{ label: 'AUTH-SPIKE', amplitude: 0.88, direction: -1 }]);
+  // mon.exportPNG({ width: 3840, height: 2160, download: true });
+&lt;/script&gt;</pre>
+    </section>
+  </div>
+
+  <script src="./dist/temporal-monitor.bundle.js"></script>
+  <script>
+    const hero = document.getElementById('hero-monitor');
+    const eventLog = document.getElementById('event-log');
+    const dprPill = document.getElementById('dpr-pill');
+
+    dprPill.textContent = `Canvas Scale: ${(window.devicePixelRatio || 1).toFixed(2)}x HiDPI`;
+
+    function logEvent(type, detail) {
+      const row = document.createElement('div');
+      row.className = 'event-entry';
+      const payload = detail ? JSON.stringify(detail).slice(0, 96) : '';
+      row.innerHTML = `<span class="tag">[${type}]</span> ${payload}`;
+      eventLog.prepend(row);
+      while (eventLog.children.length > 30) {
+        eventLog.lastElementChild.remove();
+      }
+    }
+
+    ['tva-branch-created', 'tva-redline-crossed', 'tva-branch-pruned', 'tva-mode-changed', 'tva-theme-changed', 'tva-loom-overload', 'tva-branch-selected', 'tva-export-complete'].forEach((evt) => {
+      hero.addEventListener(evt, (e) => logEvent(evt, e.detail));
+    });
+
+    function syncActiveButtons(containerSelector, attr, val) {
+      document.querySelectorAll(`${containerSelector} button`).forEach((b) => {
+        b.classList.toggle('active', b.getAttribute(attr) === val);
+      });
+    }
+
+    document.querySelectorAll('#mode-controls button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-mode');
+        hero.mode = mode;
+        syncActiveButtons('#mode-controls', 'data-mode', mode);
+      });
+    });
+
+    hero.addEventListener('tva-mode-changed', (e) => {
+      syncActiveButtons('#mode-controls', 'data-mode', e.detail.mode);
+    });
+
+    hero.addEventListener('tva-theme-changed', (e) => {
+      syncActiveButtons('#theme-controls', 'data-theme', e.detail.theme);
+    });
+
+    document.querySelectorAll('#theme-controls button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const theme = btn.getAttribute('data-theme');
+        hero.theme = theme;
+        syncActiveButtons('#theme-controls', 'data-theme', theme);
+      });
+    });
+
+    document.querySelectorAll('#bezel-controls button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bezel = btn.getAttribute('data-bezel');
+        hero.bezel = bezel;
+        syncActiveButtons('#bezel-controls', 'data-bezel', bezel);
+      });
+    });
+
+    document.getElementById('act-spawn').addEventListener('click', () => hero.addBranch());
+    document.getElementById('act-nexus').addEventListener('click', () => hero.triggerNexusEvent());
+    document.getElementById('act-prune-all').addEventListener('click', () => hero.pruneAll());
+    document.getElementById('act-stabilize').addEventListener('click', () => {
+      hero.stabilizeLoom();
+      document.getElementById('rng-loom').value = '58';
+      document.getElementById('val-loom').textContent = '58%';
+    });
+
+    const rngRedline = document.getElementById('rng-redline');
+    const valRedline = document.getElementById('val-redline');
+    rngRedline.addEventListener('input', () => {
+      hero.redline = rngRedline.value;
+      valRedline.textContent = Number(rngRedline.value).toFixed(2);
+    });
+
+    const rngLoom = document.getElementById('rng-loom');
+    const valLoom = document.getElementById('val-loom');
+    rngLoom.addEventListener('input', () => {
+      const v = Number(rngLoom.value);
+      hero.loomLoad = v;
+      hero.throughput = v > 100 ? Number((1 + (v - 95) * 0.65).toFixed(2)) : 1.0;
+      valLoom.textContent = `${v}%`;
+    });
+
+    const rngScan = document.getElementById('rng-scanlines');
+    const valScan = document.getElementById('val-scanlines');
+    rngScan.addEventListener('input', () => {
+      hero.setAttribute('scanlines', rngScan.value);
+      valScan.textContent = Number(rngScan.value).toFixed(2);
+    });
+
+    let autoOn = true;
+    const togAuto = document.getElementById('tog-auto');
+    togAuto.addEventListener('click', () => {
+      autoOn = !autoOn;
+      hero.setAttribute('auto-events', autoOn ? 'true' : 'false');
+      togAuto.textContent = `Auto-Events: ${autoOn ? 'ON' : 'OFF'}`;
+      togAuto.classList.toggle('active', autoOn);
+    });
+
+    let liveFeedTimer = null;
+    const togFeed = document.getElementById('tog-live-feed');
+    togFeed.addEventListener('click', () => {
+      if (liveFeedTimer) {
+        clearInterval(liveFeedTimer);
+        liveFeedTimer = null;
+        togFeed.textContent = 'External Stream: OFF';
+        togFeed.classList.remove('active');
+        hero.setTelemetry({ timelineId: 'EARTH-616 // SACRED TIMELINE' });
+        return;
+      }
+
+      autoOn = false;
+      hero.setAttribute('auto-events', 'false');
+      togAuto.textContent = 'Auto-Events: OFF';
+      togAuto.classList.remove('active');
+      togFeed.textContent = 'External Stream: ON';
+      togFeed.classList.add('active');
+
+      const pushTelemetry = () => {
+        hero.setTelemetry({ timelineId: 'VULNIX-2.0 // LIVE TELEMETRY' });
+        hero.setData([
+          { id: 'SEC-AUTH', label: 'AUTH-GW', realityCode: 'LATENCY', amplitude: 0.25 + Math.random() * 0.68, originX: 0.22, direction: -1 },
+          { id: 'SEC-WAF', label: 'WAF-EDGE', realityCode: 'ANOMALY', amplitude: 0.2 + Math.random() * 0.72, originX: 0.48, direction: 1 },
+          { id: 'SEC-DB', label: 'CORE-DB', realityCode: 'LOAD', amplitude: 0.18 + Math.random() * 0.45, originX: 0.66, direction: -1 },
+        ]);
+      };
+      pushTelemetry();
+      liveFeedTimer = setInterval(pushTelemetry, 2400);
+    });
+
+    document.getElementById('act-export-4k').addEventListener('click', async () => {
+      await hero.exportPNG({ width: 3840, height: 2160, download: true });
+    });
+
+    document.getElementById('btn-copy-snippet').addEventListener('click', async (e) => {
+      const code = document.getElementById('embed-snippet').textContent;
+      try {
+        await navigator.clipboard.writeText(code);
+        e.target.textContent = 'Copied!';
+        setTimeout(() => { e.target.textContent = 'Copy Embed Snippet'; }, 1500);
+      } catch (_) {
+        e.target.textContent = 'Select & Ctrl+C';
+      }
+    });
+
+    logEvent('tva-system', { status: 'Monitor initialized', mode: hero.mode });
+  </script>
+</body>
+</html>

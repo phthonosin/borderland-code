@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Login - Borderland Protocol{% endblock %}
+{% block page %}login{% endblock %}
+{% block content %}
+<section class="login-stage">
+  <div class="hero">
+    <div class="eyebrow">
+      <span class="pulse-dot"></span>
+      <span>PROTOCOL ARMED // SECTOR 04 ACCESS</span>
+    </div>
+    <h1 class="hero-title">
+      <span class="chrome-silver">BORDERLAND</span>
+      <span class="chrome-red">PROTOCOL</span>
+    </h1>
+    <div class="hero-tagline">
+      <span class="tag-line"></span>
+      <span>ENTER THE ARENA</span>
+      <span class="tag-line"></span>
+    </div>
+    <p class="hero-sub">
+      Four suits. Sixteen cards. One shrinking visa clock. Breach every gate before the crimson laser locks the board.
+    </p>
+
+    <div class="symbol-rack" aria-label="Suit archive: spade, heart, diamond and club in red and black finishes">
+      <div class="rack-head">
+        <span>SUIT ARCHIVE // ACTIVE DECK</span>
+        <span class="rack-rule"></span>
+        <span>HOVER TO IGNITE</span>
+      </div>
+      <div class="rack-grid">
+        <div class="rack-item" title="Spades">
+          <span class="emblem-wrap is-shine is-flat"><svg class="suit-emblem" viewBox="0 0 24 24"><use href="#sym-eps-spade-black"></use></svg></span>
+          <span class="rack-name">SPADES</span>
+        </div>
+        <div class="rack-item red" title="Hearts">
+          <span class="emblem-wrap is-shine is-flat"><svg class="suit-emblem" viewBox="0 0 24 24"><use href="#sym-eps-heart-red"></use></svg></span>
+          <span class="rack-name">HEARTS</span>
+        </div>
+        <div class="rack-item red" title="Diamonds">
+          <span class="emblem-wrap is-shine is-flat"><svg class="suit-emblem" viewBox="0 0 24 24"><use href="#sym-eps-diamond-red"></use></svg></span>
+          <span class="rack-name">DIAMONDS</span>
+        </div>
+        <div class="rack-item" title="Clubs">
+          <span class="emblem-wrap is-shine is-flat"><svg class="suit-emblem" viewBox="0 0 24 24"><use href="#sym-eps-club-black"></use></svg></span>
+          <span class="rack-name">CLUBS</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-stats">
+      <div class="hero-stat-box"><b>180</b><span>MINUTES</span></div>
+      <div class="hero-stat-box"><b>16</b><span>CARDS</span></div>
+      <div class="hero-stat-box"><b>04</b><span>SUITS</span></div>
+      <div class="hero-stat-box is-joker"><b>01</b><span>JOKER</span></div>
+    </div>
+  </div>
+
+  <div class="auth-panel">
+    <div class="auth-corner tl"></div>
+    <div class="auth-corner br"></div>
+    <div class="panel-kicker"><span class="pulse-dot mini"></span> TEAM ACCESS // TERMINAL</div>
+    <h2>Identify yourself</h2>
+    <p class="muted">Enter the team credentials issued by the arena organizer.</p>
+    {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+    <form method="post" class="stack">
+      <label>Team name
+        <input type="text" name="name" autocomplete="username" placeholder="TEAM_ALPHA" required autofocus>
+      </label>
+      <label>Password
+        <input type="password" name="password" autocomplete="current-password" placeholder="••••••••" required>
+      </label>
+      <button type="submit" class="btn primary btn-glow">
+        <span>Enter the game</span>
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </form>
+    <div class="auth-foot">
+      <span>PHASE 1 // T+15:00</span>
+      <span>VISA // 90:00</span>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>{% block title %}Borderland Protocol{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='brand/borderland-favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=9">
+  {% block head %}{% endblock %}
+</head>
+<body data-page="{% block page %}{% endblock %}" data-card-id="{% block card_id %}{% endblock %}">
+  {% include "_symbols.html" %}
+  <div class="fx" aria-hidden="true">
+    <canvas id="fx3d" class="fx-3d" data-glb="{{ url_for('static', filename='models/borderland_scene.glb') }}?v=2"></canvas>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('main.index') }}">
+      <span class="brand-mark emblem-wrap is-shine" aria-hidden="true">
+        <svg class="suit-emblem" viewBox="0 0 64 64"><use href="#sym-brand-logo"></use></svg>
+      </span>
+      <span class="brand-text">Borderland <span>Protocol</span></span>
+    </a>
+    <nav class="nav">
+      {% block nav %}{% endblock %}
+      <a class="nav-link" href="{{ url_for('main.scoreboard') }}">Scoreboard</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert {{ category if category in ['ok', 'error', 'info', 'warn'] else 'info' }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}?v=2" defer></script>
+  <script type="module" src="{{ url_for('static', filename='fx3d_glb.js') }}?v=5"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

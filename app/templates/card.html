@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ card.title }} - Borderland Protocol{% endblock %}
+{% block page %}card{% endblock %}
+{% block card_id %}{{ card.id }}{% endblock %}
+{% block nav %}
+<a class="nav-link" href="{{ url_for('main.dashboard') }}">&larr; Dashboard</a>
+<span class="nav-team"><span class="status-dot"></span>{{ team.name }}</span>
+{% endblock %}
+{% block content %}
+<article class="card-detail">
+  <div class="card-heading">
+    <div class="card-suit suit-{{ card.suit }}">
+      <span class="emblem-pair">
+        {% if card.kind == 'joker' %}
+        <span class="emblem-wrap is-shine" title="Joker">
+          <svg class="suit-emblem" viewBox="0 0 24 24"><use href="#sym-joker"></use></svg>
+        </span>
+        {% else %}
+        <span class="emblem-wrap is-shine" title="Red {{ card.suit|capitalize }}">
+          <svg class="suit-emblem" viewBox="0 0 24 24"><use href="#sym-{{ card.suit[:-1] }}-red"></use></svg>
+        </span>
+        <span class="emblem-wrap is-shine" title="Black {{ card.suit|capitalize }}">
+          <svg class="suit-emblem" viewBox="0 0 24 24"><use href="#sym-{{ card.suit[:-1] }}-black"></use></svg>
+        </span>
+        {% endif %}
+      </span>
+      <span class="rank">{{ card.rank }}</span>
+    </div>
+    <div class="card-heading-text">
+      <div class="panel-kicker">CARD DOSSIER // {{ card.id }}</div>
+      <h1>{{ card.title }} <span class="pill">{{ card.id }}</span>{% if card.optional %} <span class="pill muted-pill">optional</span>{% endif %}</h1>
+      <div class="card-chips">
+        <span class="chip">{{ card.suit|capitalize }}</span>
+        <span class="chip">Value V = {{ card.value }}</span>
+        <span class="chip">{{ card.time_limit_min }} min limit</span>
+        <span class="chip win">Win: +{{ card.value * 10 }} pts / +{{ card.value * 2 }}m visa</span>
+        <span class="chip fail">Fail: -{{ card.value }}m visa</span>
+      </div>
+    </div>
+  </div>
+
+  {% if not code_locked %}
+  <div class="description">{{ card.description }}</div>
+
+  {% if files %}
+  <div class="files">
+    <h3>Mission Files</h3>
+    <ul>
+      {% for f in files %}
+      <li><a href="{{ url_for('main.download', filename=f.path) }}">{{ f.name }}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if app_url %}
+  <div class="external-app">
+    <a class="btn secondary" href="{{ app_url }}" target="_blank" rel="noopener">Open challenge app &rarr;</a>
+    <span class="muted small">App link carries your team name: <code>{{ team.name }}</code></span>
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="alert warn">This level is locked. Enter the access code from the organizer to open the dossier.</div>
+  {% endif %}
+
+  <div id="card-panel" class="panel">
+    <div class="muted">Loading card status...</div>
+  </div>
+</article>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='card.js') }}"></script>
+{% endblock %}

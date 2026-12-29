@@ -1,0 +1,20 @@
+{% extends "admin_base.html" %}
+{% block title %}GM Script - The Insider{% endblock %}
+{% block page %}gm_script{% endblock %}
+{% block nav %}
+<a href="{{ url_for('admin.index') }}">&larr; Admin</a>
+<a href="{{ url_for('admin.gm_script') }}">GM script</a>
+<a href="{{ url_for('admin.export') }}">Export JSON</a>
+<a class="nav-link" href="{{ url_for('main.scoreboard') }}" target="_blank" rel="noopener">Scoreboard</a>
+<form method="post" action="{{ url_for('admin.admin_logout') }}" class="inline-form">
+  <button type="submit" class="link-btn">Log out</button>
+</form>
+{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-kicker"><span class="pulse-dot mini"></span> ADMIN ONLY // ROLE-PLAY SCRIPT</div>
+  <h1 style="margin:.3rem 0 .45rem;">The Insider &mdash; Hearts King</h1>
+  <p class="muted small" style="margin-bottom:1rem;">Organizer-only dossier. Do not share this page with teams.</p>
+  <pre class="script">{{ script }}</pre>
+</section>
+{% endblock %}

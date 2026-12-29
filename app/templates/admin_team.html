@@ -1,0 +1,141 @@
+{% extends "admin_base.html" %}
+{% block title %}Team {{ team.name }} - Admin - Borderland Protocol{% endblock %}
+{% block page %}admin{% endblock %}
+{% block nav %}
+<a href="{{ url_for('admin.index') }}">Admin</a>
+<a href="{{ url_for('admin.gm_script') }}">GM script</a>
+<a href="{{ url_for('admin.export') }}">Export JSON</a>
+<a class="nav-link" href="{{ url_for('main.scoreboard') }}" target="_blank" rel="noopener">Scoreboard</a>
+<form method="post" action="{{ url_for('admin.admin_logout') }}" class="inline-form">
+  <button type="submit" class="link-btn">Log out</button>
+</form>
+{% endblock %}
+{% block content %}
+<div class="board-head" style="display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;padding-bottom:.75rem;border-bottom:1px solid rgba(255,68,46,.22);">
+  <div>
+    <div class="panel-kicker"><span class="pulse-dot mini"></span> ORGANIZER CONTROL // TEAM DETAIL</div>
+    <h1 style="margin:.22rem 0 0;font-family:var(--font-display);font-weight:400;font-size:clamp(1.5rem,3vw,2rem);letter-spacing:.06em;text-transform:uppercase;">{{ team.name }}</h1>
+  </div>
+  <a class="btn small" href="{{ url_for('admin.index') }}">&larr; Admin console</a>
+</div>
+
+<section class="panel">
+  <h2>Summary</h2>
+  <p>
+    Status: {% if team.disabled %}<span class="pill muted-pill">disabled</span>{% else %}<span class="pill">active</span>{% endif %}
+    &middot; Points: <strong class="mono">{{ points }}</strong>
+    &middot; Visa left: <strong class="mono">{{ '%.1f'|format([visa_raw_min, 0]|max) }} min</strong>
+    {% if visa_raw_min <= 0 %}<span class="pill muted-pill">at zero</span>{% endif %}
+  </p>
+  <div class="alert info">Renaming a team changes the key used by standalone challenge apps, so challenge-app progress starts fresh under the new name. Changing the password logs out active team sessions.</div>
+</section>
+
+<section class="panel">
+  <h2>Manage team</h2>
+  <div class="admin-grid">
+    <form method="post" action="{{ url_for('admin.team_edit', team_id=team.id) }}" class="stack compact">
+      <h3>Edit team</h3>
+      <label>Team name <input type="text" name="name" value="{{ team.name }}" required autocomplete="off"></label>
+      <label>New password <input type="text" name="password" value="" placeholder="leave blank to keep current" autocomplete="off"></label>
+      <button class="btn primary btn-glow" type="submit">Save changes</button>
+    </form>
+    <div class="stack compact">
+      <h3>Session and access</h3>
+      <div class="row" style="flex-wrap:wrap">
+        <form method="post" action="{{ url_for('admin.team_toggle', team_id=team.id) }}" class="inline-form">
+          <input type="hidden" name="next" value="{{ url_for('admin.team_detail', team_id=team.id) }}">
+          <button class="btn {{ '' if team.disabled else 'danger' }}" type="submit">{{ 'Enable team' if team.disabled else 'Disable team' }}</button>
+        </form>
+        <form method="post" action="{{ url_for('admin.team_logout', team_id=team.id) }}" class="inline-form">
+          <input type="hidden" name="next" value="{{ url_for('admin.team_detail', team_id=team.id) }}">
+          <button class="btn" type="submit">Force logout</button>
+        </form>
+      </div>
+      <span class="muted small">Disabling blocks login and logs the team out. Force logout only invalidates existing sessions.</span>
+    </div>
+    <div class="stack compact">
+      <h3>Destructive actions (confirmation required)</h3>
+      <div class="row" style="flex-wrap:wrap">
+        <form method="post" action="{{ url_for('admin.confirm_action') }}" class="inline-form">
+          <input type="hidden" name="action" value="team_reset">
+          <input type="hidden" name="team_id" value="{{ team.id }}">
+          <input type="hidden" name="next" value="{{ url_for('admin.team_detail', team_id=team.id) }}">
+          <button class="btn danger" type="submit">Reset progress</button>
+        </form>
+        <form method="post" action="{{ url_for('admin.confirm_action') }}" class="inline-form">
+          <input type="hidden" name="action" value="team_delete">
+          <input type="hidden" name="team_id" value="{{ team.id }}">
+          <button class="btn danger" type="submit">Delete team</button>
+        </form>
+      </div>
+      <span class="muted small">Reset progress deletes attempts, ledger and level unlocks for this team. Delete also removes the team account.</span>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Attempts</h2>
+  {% if attempts %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Card</th><th>Status</th><th>Started</th><th>Finished</th><th>Wrong tries</th><th>Resolve</th></tr></thead>
+      <tbody>
+        {% for a in attempts %}
+        <tr>
+          <td>{{ a.card_id }} &middot; {{ a.title }}</td>
+          <td><span class="pill">{{ a.status }}</span>{% if a.status == 'active' %} <span class="mono muted small">{{ '%d:%02d'|format((a.remaining_sec|int)//60, (a.remaining_sec|int)%60) }} left</span>{% endif %}</td>
+          <td class="mono"><span data-ts="{{ a.started_at }}">{{ a.started_at|int }}</span></td>
+          <td class="mono">{% if a.finished_at %}<span data-ts="{{ a.finished_at }}">{{ a.finished_at|int }}</span>{% else %}-{% endif %}</td>
+          <td class="mono">{{ a.wrong_tries }}</td>
+          <td>
+            {% if a.status == 'active' %}
+            <form method="post" action="{{ url_for('admin.attempt_resolve', attempt_id=a.id) }}" class="inline-form">
+              <input type="hidden" name="next" value="{{ url_for('admin.team_detail', team_id=team.id) }}">
+              <button class="btn small primary btn-glow" name="action" value="win" type="submit">Win</button>
+              <button class="btn small danger" name="action" value="fail" type="submit">Fail</button>
+            </form>
+            {% else %}<span class="muted small">-</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No attempts yet.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Visa ledger</h2>
+  {% if ledger %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>When</th><th>Delta (min)</th><th>Reason</th><th>Card</th></tr></thead>
+      <tbody>
+        {% for l in ledger %}
+        <tr>
+          <td class="mono"><span data-ts="{{ l.created_at }}">{{ l.created_at|int }}</span></td>
+          <td class="mono">{{ '%+g'|format(l.delta_min) }}</td>
+          <td>{{ l.reason }}</td>
+          <td class="mono">{{ l.card_id or '-' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No ledger entries yet.</p>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll("[data-ts]").forEach(function (el) {
+  var ts = parseInt(el.dataset.ts, 10);
+  if (!isFinite(ts) || ts <= 0) return;
+  var d = new Date(ts * 1000);
+  el.textContent = d.toLocaleString();
+});
+</script>
+{% endblock %}

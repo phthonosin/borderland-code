@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Scoreboard - Borderland Protocol{% endblock %}
+{% block page %}scoreboard{% endblock %}
+{% block content %}
+<section class="scoreboard-wrap {{ 'projector' if projector else '' }}">
+  <div class="scoreboard-hero">
+    <div>
+      <div class="panel-kicker"><span class="pulse-dot mini"></span> LIVE STANDINGS // ARENA RANKING</div>
+      <h1>Scoreboard</h1>
+    </div>
+  </div>
+  <section class="scoreboard-monitor" aria-label="Live temporal monitor of team standings">
+    <div class="monitor-bar">
+      <span class="monitor-title"><span class="pulse-dot mini"></span>TEMPORAL MONITOR // TEAM TIMELINES</span>
+      <span class="monitor-meta" id="monitor-meta">SYNCING TELEMETRY</span>
+    </div>
+    <div class="monitor-frame">
+      <temporal-monitor
+        id="score-monitor"
+        mode="sacred-timeline"
+        theme="critical-crimson"
+        bezel="none"
+        redline="0.76"
+        scanlines="0.34"
+        curvature="true"
+        auto-events="false"
+        interactive="false"
+        unit-id="BORDERLAND ARENA // TEMPORAL FEED"
+        timeline-id="LIVE STANDINGS // TEAM TIMELINES"
+      ></temporal-monitor>
+    </div>
+  </section>
+  <div class="table-scroll">
+    <table class="scoreboard">
+      <thead>
+        <tr><th>#</th><th>Team</th><th>Points</th><th>Visa left</th></tr>
+      </thead>
+      <tbody id="score-rows">
+        {% for r in ranking %}
+        <tr>
+          <td class="mono rank-cell">{{ r.rank }}</td>
+          <td>{{ r.name }}</td>
+          <td class="mono pts-cell">{{ r.points }}</td>
+          <td class="mono visa-cell">{{ '%d:%02d'|format((r.visa_display_min|int) // 60, (r.visa_display_min|int) % 60) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="muted">No teams yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small scoreboard-foot">Tie-breaker: more visa time left, then earlier last answer. Auto-refreshes every 2s.</p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/temporal-monitor.bundle.js') }}"></script>
+<script src="{{ url_for('static', filename='scoreboard.js') }}?v=4"></script>
+{% endblock %}

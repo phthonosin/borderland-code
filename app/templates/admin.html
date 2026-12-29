@@ -1,0 +1,316 @@
+{% extends "admin_base.html" %}
+{% block title %}Admin - Borderland Protocol{% endblock %}
+{% block page %}admin{% endblock %}
+{% block nav %}
+<a href="{{ url_for('admin.index') }}">Admin</a>
+<a href="{{ url_for('admin.gm_script') }}">GM script</a>
+<a href="{{ url_for('admin.export') }}">Export JSON</a>
+<a class="nav-link" href="{{ url_for('main.scoreboard') }}" target="_blank" rel="noopener">Scoreboard</a>
+<form method="post" action="{{ url_for('admin.admin_logout') }}" class="inline-form">
+  <button type="submit" class="link-btn">Log out</button>
+</form>
+{% endblock %}
+{% block content %}
+<header class="console-head">
+  <h1 class="console-title">Admin Console</h1>
+</header>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Event status</h2>
+    <span class="state-pill"><span class="state-dot"></span>State: {{ event.state }}</span>
+  </div>
+  <p class="panel-sub">Phase windows: Welcome 0-15 &middot; Numbers 15-90 &middot; Face cards 90-150 &middot; Joker 150-170 &middot; Results 170-180</p>
+  {% if event.phase or event.next_phase %}
+  <p class="muted small status-line">
+    {% if event.phase %}Phase: <strong>{{ event.phase.name }}</strong> ({{ event.phase.remaining_sec|int // 60 }}m {{ (event.phase.remaining_sec|int) % 60 }}s left){% endif %}
+    {% if event.next_phase %}{% if event.phase %} &middot; {% endif %}Next: {{ event.next_phase.name }} in {{ event.next_phase.starts_in|int // 60 }}m{% endif %}
+  </p>
+  {% endif %}
+  <div class="event-grid">
+    <form method="post" action="{{ url_for('admin.confirm_action') }}" class="event-card stack compact">
+      <input type="hidden" name="action" value="event_start">
+      <h3>Event start</h3>
+      <p class="card-desc">0 = now &middot; 15/90/150 = Phase 1/2/3</p>
+      <label>Offset (minutes into event)
+        <input type="number" name="offset_min" value="0" step="1" min="0" max="180">
+      </label>
+      <button class="btn primary btn-glow" type="submit">Set event start</button>
+    </form>
+    <form method="post" action="{{ url_for('admin.confirm_action') }}" class="event-card stack compact">
+      <input type="hidden" name="action" value="clock">
+      <h3>Rehearsal clock <span class="h-note">offset {{ (clock_offset / 60)|round(1) }}m</span></h3>
+      <p class="card-desc">Shifts effective now; saved timestamps stay fixed.</p>
+      <label>Shift minutes (negative rewinds)
+        <input type="number" name="delta_min" value="5" step="1">
+      </label>
+      <div class="event-actions">
+        <button class="btn" type="submit">Apply shift</button>
+        <button class="btn" type="submit" name="reset" value="1">Reset offset</button>
+      </div>
+    </form>
+    <form method="post" action="{{ url_for('admin.confirm_action') }}" class="event-card stack compact">
+      <input type="hidden" name="action" value="event_reset">
+      <h3>Reset event</h3>
+      <p class="card-desc">Clears attempts, ledger, clock and unlocks. Keeps teams and codes.</p>
+      <button class="btn danger" type="submit">Reset game state</button>
+    </form>
+  </div>
+  <p class="muted small event-note">Sensitive actions require confirmation with your authenticator code (or admin password if TOTP is not configured).</p>
+</section>
+
+{% if active_attempts %}
+<section class="panel">
+  <h2>Active attempts</h2>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Team</th><th>Card</th><th>Kind</th><th>Time left</th><th>Resolve</th></tr></thead>
+      <tbody>
+        {% for a in active_attempts %}
+        <tr>
+          <td>{{ a.team }}</td>
+          <td>{{ a.card_id }} &middot; {{ a.title }}</td>
+          <td>{% if a.gm_mode %}<span class="pill">role-play</span>{% else %}flag/auto{% endif %}</td>
+          <td class="mono">{{ '%d:%02d'|format((a.remaining_sec|int) // 60, (a.remaining_sec|int) % 60) }}</td>
+          <td>
+            <div class="table-actions">
+              <form method="post" action="{{ url_for('admin.attempt_resolve', attempt_id=a.id) }}" class="inline-form">
+                <button class="btn small primary btn-glow" name="action" value="win" type="submit">Mark WIN</button>
+                <button class="btn small danger" name="action" value="fail" type="submit">Mark FAIL</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<section class="panel panel-slim">
+  <div class="slim-row">
+    <h2>Active attempts</h2>
+    <p class="empty-line">None right now. Role-play attempts (Hearts King) appear here while running.</p>
+  </div>
+</section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Level access codes</h2>
+  </div>
+  <p class="panel-sub">Blank code = auto-generate &middot; release minute schedules it &middot; Hide removes the level &middot; Reset clears code and unlocks.</p>
+  <div class="code-picker">
+    <label for="level-select">Select level</label>
+    <select id="level-select">
+      {% for c in level_codes %}
+      <option value="{{ c.id }}">{{ c.id }} &middot; {{ c.title }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="table-scroll">
+    <table class="codes-table">
+      <colgroup>
+        <col class="col-level">
+        <col class="col-state">
+        <col class="col-code">
+        <col class="col-min">
+        <col class="col-actions">
+      </colgroup>
+      <thead><tr><th>Level</th><th>State</th><th>Code</th><th>Release min</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for c in level_codes %}
+        <tr data-level="{{ c.id }}"{% if not loop.first %} hidden{% endif %}>
+          <td class="level-cell"><strong>{{ c.id }}</strong> {{ c.title }}</td>
+          <td class="state-cell">
+            {% if c.state == 'scheduled' %}<span class="pill">scheduled</span>
+            {% elif c.state == 'released' %}<span class="pill">released</span>
+            {% elif c.state == 'hidden' %}<span class="pill muted-pill">hidden</span>
+            {% else %}<span class="muted small">open</span>{% endif %}
+          </td>
+          <td class="input-cell">
+            <input type="text" name="code" value="{{ c.code }}" placeholder="code (auto)" autocomplete="off" aria-label="Code for {{ c.id }}" form="code-form-{{ c.id }}">
+          </td>
+          <td class="input-cell">
+            <input type="number" name="release_min" value="{{ '%g'|format(c.release_min) if c.release_min is not none else '' }}" placeholder="{{ '%g'|format(c.release_min) if c.release_min is not none else 'now' }}" min="0" max="180" step="1" aria-label="Release minute for {{ c.id }}" form="code-form-{{ c.id }}">
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('admin.level_code_release', card_id=c.id) }}" id="code-form-{{ c.id }}" class="row-actions">
+              <button class="btn small primary btn-glow" type="submit">Release</button>
+              {% if c.code %}
+              <button class="btn small" type="submit" formaction="{{ url_for('admin.level_code_edit', card_id=c.id) }}">Edit</button>
+              {% endif %}
+              <button class="btn small" type="submit" formaction="{{ url_for('admin.level_code_hide', card_id=c.id) }}">Hide</button>
+              <button class="btn small danger" type="submit" formaction="{{ url_for('admin.level_code_reset', card_id=c.id) }}">Reset</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Teams <span class="count-pill">{{ teams|length }}</span></h2>
+  </div>
+  <div class="admin-grid teams-forms">
+    <form method="post" action="{{ url_for('admin.team_add') }}" class="stack compact">
+      <h3>Add a team</h3>
+      <div class="field-row">
+        <label>Team name <input type="text" name="name" required></label>
+        <label>Password <input type="text" name="password" required></label>
+      </div>
+      <button class="btn primary btn-glow" type="submit">Add team</button>
+    </form>
+    <form method="post" action="{{ url_for('admin.teams_import') }}" class="stack compact">
+      <h3>Import teams</h3>
+      <label><span class="form-hint">One per line: <code>name,password</code></span>
+        <textarea name="lines" rows="1" placeholder="Team Alpha,pass1"></textarea>
+      </label>
+      <button class="btn" type="submit">Import teams</button>
+    </form>
+  </div>
+  {% if teams %}
+  <div class="team-toolbar">
+    <input type="text" id="team-filter" placeholder="Search teams..." autocomplete="off">
+    <select id="team-sort" aria-label="Sort teams">
+      <option value="name-asc">Name A-Z</option>
+      <option value="name-desc">Name Z-A</option>
+      <option value="disabled">Disabled first</option>
+    </select>
+    <span class="muted small" id="team-count">{{ teams|length }} team(s)</span>
+  </div>
+  <div class="table-scroll">
+    <table id="teams-table">
+      <thead><tr><th>Team</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for t in teams %}
+        <tr data-name="{{ t.name|lower }}" data-disabled="{{ 1 if t.disabled else 0 }}">
+          <td><a href="{{ url_for('admin.team_detail', team_id=t.id) }}">{{ t.name }}</a></td>
+          <td>{% if t.disabled %}<span class="pill muted-pill">disabled</span>{% else %}<span class="pill">active</span>{% endif %}</td>
+          <td>
+            <div class="table-actions">
+              <a class="btn small" href="{{ url_for('admin.team_detail', team_id=t.id) }}">Manage</a>
+              <form method="post" action="{{ url_for('admin.team_toggle', team_id=t.id) }}" class="inline-form">
+                <input type="hidden" name="next" value="{{ url_for('admin.index') }}">
+                <button class="btn small" type="submit">{{ 'Enable' if t.disabled else 'Disable' }}</button>
+              </form>
+              <form method="post" action="{{ url_for('admin.team_logout', team_id=t.id) }}" class="inline-form">
+                <input type="hidden" name="next" value="{{ url_for('admin.index') }}">
+                <button class="btn small" type="submit">Force logout</button>
+              </form>
+              <form method="post" action="{{ url_for('admin.confirm_action') }}" class="inline-form" onsubmit="return confirm('Delete team {{ t.name }}? This requires confirmation on the next page.')">
+                <input type="hidden" name="action" value="team_delete">
+                <input type="hidden" name="team_id" value="{{ t.id }}">
+                <button class="btn small danger" type="submit">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty-line teams-empty">No teams yet. Add a team or import a list above.</p>
+  {% endif %}
+</section>
+
+<div class="split-grid">
+  <section class="panel">
+    <h2>Live ranking</h2>
+    {% if ranking %}
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>#</th><th>Team</th><th>Points</th><th>Visa left</th></tr></thead>
+        <tbody>
+          {% for r in ranking %}
+          <tr>
+            <td class="mono">{{ r.rank }}</td>
+            <td>{{ r.name }}</td>
+            <td class="mono">{{ r.points }}</td>
+            <td class="mono">{{ '%d:%02d'|format((r.visa_display_min|int) // 60, (r.visa_display_min|int) % 60) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty-line">No teams yet.</p>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Joker finalists</h2>
+      <span class="panel-meta">Snapshot at Phase 3 start</span>
+    </div>
+    {% if finalists %}
+    <ol class="finalist-list">{% for f in finalists %}<li>{{ f.name }}</li>{% endfor %}</ol>
+    {% else %}
+    <p class="empty-line">Snapshot is taken when Phase 3 opens. Current leaders are shown in the ranking.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var filter = document.getElementById("team-filter");
+  var sort = document.getElementById("team-sort");
+  var table = document.getElementById("teams-table");
+  if (!table) return;
+  var tbody = table.querySelector("tbody");
+  var count = document.getElementById("team-count");
+  function apply() {
+    var q = (filter && filter.value || "").trim().toLowerCase();
+    var mode = sort ? sort.value : "name-asc";
+    var rows = Array.prototype.slice.call(tbody.querySelectorAll("tr"));
+    rows.sort(function (a, b) {
+      if (mode === "disabled") {
+        var d = (parseInt(b.dataset.disabled, 10) || 0) - (parseInt(a.dataset.disabled, 10) || 0);
+        if (d) return d;
+      }
+      var cmp = (a.dataset.name || "").localeCompare(b.dataset.name || "");
+      return mode === "name-desc" ? -cmp : cmp;
+    });
+    var shown = 0;
+    rows.forEach(function (r) {
+      var match = !q || (r.dataset.name || "").indexOf(q) !== -1;
+      r.style.display = match ? "" : "none";
+      if (match) shown++;
+      tbody.appendChild(r);
+    });
+    if (count) count.textContent = shown + " of " + rows.length + " team(s)";
+  }
+  if (filter) filter.addEventListener("input", apply);
+  if (sort) sort.addEventListener("change", apply);
+  apply();
+})();
+
+(function () {
+  var picker = document.getElementById("level-select");
+  var rows = document.querySelectorAll(".codes-table tbody tr[data-level]");
+  if (!picker || !rows.length) return;
+  var KEY = "bp.admin.codes.level";
+  function hasLevel(id) {
+    for (var i = 0; i < rows.length; i++) if (rows[i].dataset.level === id) return true;
+    return false;
+  }
+  function show(id) {
+    if (!hasLevel(id)) id = rows[0].dataset.level;
+    rows.forEach(function (r) { r.hidden = r.dataset.level !== id; });
+    picker.value = id;
+    picker.dispatchEvent(new Event("sync"));
+  }
+  var stored = null;
+  try { stored = window.localStorage.getItem(KEY); } catch (e) {}
+  show(stored || picker.value || rows[0].dataset.level);
+  picker.addEventListener("change", function () {
+    show(picker.value);
+    try { window.localStorage.setItem(KEY, picker.value); } catch (e) {}
+  });
+})();
+</script>
+{% endblock %}

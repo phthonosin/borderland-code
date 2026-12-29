@@ -1,0 +1,446 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <style>
+      .vortex-cw   { animation: spin-cw 22s linear infinite; }
+      .vortex-ccw  { animation: spin-ccw 34s linear infinite; }
+      .hud-cw      { animation: spin-cw 42s linear infinite; }
+      .hud-ccw     { animation: spin-ccw 58s linear infinite; }
+      .sub-cw      { animation: spin-cw 24s linear infinite; }
+      .sub-ccw     { animation: spin-ccw 28s linear infinite; }
+      .core-pulse  { animation: pulse-glow 5.5s ease-in-out infinite; }
+      .seam-pulse  { animation: seam-glow 4.8s ease-in-out infinite; }
+      .seam-delay  { animation-delay: -2.4s; }
+      .twinkle-a   { animation: twinkle 4.6s ease-in-out infinite; }
+      .twinkle-b   { animation: twinkle 6.2s ease-in-out infinite -2.1s; }
+      .laser-sweep {
+        stroke-dasharray: 260 1540;
+        animation: laser-travel 5.5s linear infinite;
+      }
+      .laser-sweep-alt {
+        stroke-dasharray: 220 1580;
+        animation: laser-travel 6.8s linear infinite -3.1s;
+      }
+
+      @keyframes spin-cw  { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      @keyframes spin-ccw { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
+      @keyframes pulse-glow {
+        0%, 100% { opacity: 0.84; transform: scale(1); }
+        50%      { opacity: 1; transform: scale(1.018); }
+      }
+      @keyframes seam-glow {
+        0%, 100% { opacity: 0.65; }
+        50%      { opacity: 1; }
+      }
+      @keyframes twinkle {
+        0%, 100% { opacity: 0.25; }
+        50%      { opacity: 0.92; }
+      }
+      @keyframes laser-travel {
+        from { stroke-dashoffset: 1800; }
+        to   { stroke-dashoffset: 0; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .vortex-cw, .vortex-ccw, .hud-cw, .hud-ccw, .sub-cw, .sub-ccw,
+        .core-pulse, .seam-pulse, .twinkle-a, .twinkle-b,
+        .laser-sweep, .laser-sweep-alt {
+          animation: none !important;
+        }
+      }
+    </style>
+
+    <!-- Background aura & portal gradients -->
+    <radialGradient id="aura-grad" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#ff351e" stop-opacity="0.56"/>
+      <stop offset="32%" stop-color="#c9100e" stop-opacity="0.34"/>
+      <stop offset="65%" stop-color="#580408" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#020001" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="eclipse-grad" cx="50%" cy="50%" r="50%">
+      <stop offset="30%" stop-color="#020003" stop-opacity="0"/>
+      <stop offset="44%" stop-color="#9e0a0b" stop-opacity="0.65"/>
+      <stop offset="56%" stop-color="#ff3218" stop-opacity="0.82"/>
+      <stop offset="66%" stop-color="#ff7a38" stop-opacity="0.62"/>
+      <stop offset="76%" stop-color="#ffd099" stop-opacity="0.22"/>
+      <stop offset="88%" stop-color="#b80d0e" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="void-grad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#010002" stop-opacity="0.98"/>
+      <stop offset="54%" stop-color="#030004" stop-opacity="0.94"/>
+      <stop offset="80%" stop-color="#220205" stop-opacity="0.60"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="flare-grad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98"/>
+      <stop offset="18%" stop-color="#ffbe96" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#ff361c" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#ff180e" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="grid-mask-grad" cx="50%" cy="50%" r="58%">
+      <stop offset="16%" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.58"/>
+      <stop offset="88%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.04"/>
+    </radialGradient>
+    <mask id="grid-mask">
+      <rect width="1600" height="900" fill="url(#grid-mask-grad)"/>
+    </mask>
+    <pattern id="grid-pat" width="64" height="64" patternUnits="userSpaceOnUse" patternTransform="translate(32 2)">
+      <path d="M 64 0 L 0 0 0 64" fill="none" stroke="rgba(255, 58, 38, 0.22)" stroke-width="0.9"/>
+    </pattern>
+
+    <!-- Laser beam fade gradients -->
+    <linearGradient id="laser-x1" x1="-40" y1="20" x2="1640" y2="880" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff2a18" stop-opacity="0.28"/>
+      <stop offset="18%" stop-color="#ff4628" stop-opacity="0.82"/>
+      <stop offset="50%" stop-color="#fff0e8" stop-opacity="1"/>
+      <stop offset="82%" stop-color="#ff4628" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#ff2a18" stop-opacity="0.28"/>
+    </linearGradient>
+    <linearGradient id="laser-x2" x1="-40" y1="880" x2="1640" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff2a18" stop-opacity="0.28"/>
+      <stop offset="18%" stop-color="#ff4628" stop-opacity="0.82"/>
+      <stop offset="50%" stop-color="#fff0e8" stop-opacity="1"/>
+      <stop offset="82%" stop-color="#ff4628" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#ff2a18" stop-opacity="0.28"/>
+    </linearGradient>
+    <linearGradient id="laser-d1" x1="250" y1="-30" x2="1350" y2="930" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff2a18" stop-opacity="0.24"/>
+      <stop offset="20%" stop-color="#ff4628" stop-opacity="0.78"/>
+      <stop offset="50%" stop-color="#fff0e8" stop-opacity="1"/>
+      <stop offset="80%" stop-color="#ff4628" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#ff2a18" stop-opacity="0.24"/>
+    </linearGradient>
+    <linearGradient id="laser-d2" x1="1350" y1="-30" x2="250" y2="930" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff2a18" stop-opacity="0.24"/>
+      <stop offset="20%" stop-color="#ff4628" stop-opacity="0.78"/>
+      <stop offset="50%" stop-color="#fff0e8" stop-opacity="1"/>
+      <stop offset="80%" stop-color="#ff4628" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#ff2a18" stop-opacity="0.24"/>
+    </linearGradient>
+    <linearGradient id="laser-h1" x1="-40" y1="560" x2="1640" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff2a18" stop-opacity="0.18"/>
+      <stop offset="20%" stop-color="#ff4628" stop-opacity="0.7"/>
+      <stop offset="50%" stop-color="#ffe4d6" stop-opacity="0.95"/>
+      <stop offset="80%" stop-color="#ff4628" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#ff2a18" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="laser-h2" x1="-40" y1="340" x2="1640" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff2a18" stop-opacity="0.16"/>
+      <stop offset="20%" stop-color="#ff4628" stop-opacity="0.65"/>
+      <stop offset="50%" stop-color="#ffe4d6" stop-opacity="0.9"/>
+      <stop offset="80%" stop-color="#ff4628" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#ff2a18" stop-opacity="0.16"/>
+    </linearGradient>
+
+    <!-- Plasma arc gradients -->
+    <linearGradient id="plasma-a" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffb06a" stop-opacity="0.92"/>
+      <stop offset="48%" stop-color="#ff3218" stop-opacity="0.74"/>
+      <stop offset="100%" stop-color="#6e0306" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="plasma-b" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ff6232" stop-opacity="0.88"/>
+      <stop offset="55%" stop-color="#cc100f" stop-opacity="0.54"/>
+      <stop offset="100%" stop-color="#4a0205" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Metallic suit bevel gradients -->
+    <linearGradient id="suit-black-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff9c80" stop-opacity="0.98"/>
+      <stop offset="30%" stop-color="#b4bfd4" stop-opacity="0.95"/>
+      <stop offset="62%" stop-color="#222733" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#ff4a2e" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="suit-black-body" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#6f798f"/>
+      <stop offset="28%" stop-color="#2d3340"/>
+      <stop offset="58%" stop-color="#12151c"/>
+      <stop offset="84%" stop-color="#3b4252"/>
+      <stop offset="100%" stop-color="#1b0b0f"/>
+    </linearGradient>
+    <linearGradient id="suit-black-core" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#3b4250"/>
+      <stop offset="50%" stop-color="#13161e"/>
+      <stop offset="100%" stop-color="#281418"/>
+    </linearGradient>
+
+    <linearGradient id="suit-red-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe8dc" stop-opacity="0.98"/>
+      <stop offset="32%" stop-color="#ff5232" stop-opacity="0.98"/>
+      <stop offset="70%" stop-color="#8a090c" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#ff7a58" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="suit-red-body" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#ef3624"/>
+      <stop offset="34%" stop-color="#a81213"/>
+      <stop offset="68%" stop-color="#4d0508"/>
+      <stop offset="100%" stop-color="#cb1c19"/>
+    </linearGradient>
+    <linearGradient id="suit-red-core" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#bd1e19"/>
+      <stop offset="50%" stop-color="#55070a"/>
+      <stop offset="100%" stop-color="#850d10"/>
+    </linearGradient>
+
+    <!-- Reusable compass tick wedges -->
+    <g id="tick-wedge">
+      <line x1="259" y1="0" x2="284" y2="0" stroke="rgba(255, 224, 210, 0.9)" stroke-width="1.9"/>
+      <line x1="265" y1="23.2" x2="276.9" y2="24.2" stroke="rgba(255, 92, 66, 0.58)" stroke-width="1.05"/>
+      <line x1="262" y1="46.2" x2="273.8" y2="48.3" stroke="rgba(255, 92, 66, 0.58)" stroke-width="1.05"/>
+      <line x1="256.9" y1="68.8" x2="268.5" y2="72" stroke="rgba(255, 92, 66, 0.58)" stroke-width="1.05"/>
+      <line x1="250" y1="91" x2="261.2" y2="95.1" stroke="rgba(255, 92, 66, 0.58)" stroke-width="1.05"/>
+      <line x1="241.1" y1="112.4" x2="251.9" y2="117.5" stroke="rgba(255, 92, 66, 0.58)" stroke-width="1.05"/>
+    </g>
+    <g id="sub-tick-quad">
+      <line x1="56" y1="0" x2="65" y2="0" stroke="rgba(255, 224, 210, 0.85)" stroke-width="1.5"/>
+      <line x1="51.7" y1="21.4" x2="60.1" y2="24.9" stroke="rgba(255, 96, 68, 0.62)" stroke-width="0.95"/>
+      <line x1="39.6" y1="39.6" x2="46" y2="46" stroke="rgba(255, 96, 68, 0.62)" stroke-width="0.95"/>
+      <line x1="21.4" y1="51.7" x2="24.9" y2="60.1" stroke="rgba(255, 96, 68, 0.62)" stroke-width="0.95"/>
+    </g>
+
+    <!-- Suit vector silhouettes from EPS (24x24 space) -->
+    <path id="geo-spade" d="M20.006 13.426 C19.567 9.449 12.685 7.915 12 1.8 C11.314 7.915 4.433 9.449 3.994 13.426 C3.527 17.65 8.572 19.869 11.589 16.14 C11.589 18.772 10.174 20.469 7.668 21.871 L7.668 22.2 L16.332 22.2 L16.332 21.871 C13.826 20.469 12.411 18.772 12.411 16.14 C15.428 19.869 20.473 17.65 20.006 13.426 Z"/>
+    <path id="geo-heart" d="M17.447 2.291 C16.27 2.292 14.37 2.426 12 5.773 C9.63 2.426 7.73 2.292 6.553 2.291 C4.037 2.291 1.8 4.38 2.134 7.468 C2.599 11.772 11.389 15.414 11.97 21.073 L12 21.709 C11.949 15.682 21.384 11.931 21.866 7.468 C22.2 4.38 19.964 2.291 17.447 2.291 Z"/>
+    <path id="geo-diamond" d="M12.031 1.869 L12 1.8 L11.969 1.869 C10.193 5.889 7.111 9.576 3.086 11.97 C7.111 14.364 10.193 18.051 11.969 22.071 L12 22.2 L12.031 22.071 C13.807 18.051 16.889 14.364 20.914 11.97 C16.889 9.576 13.807 5.889 12.031 1.869 Z"/>
+    <path id="geo-club" d="M17.758 9.104 C16.745 9.104 15.815 9.459 15.085 10.051 C14.443 10.541 13.755 11.553 12.697 12.185 C12.781 11.881 12.858 11.699 12.899 11.603 C13.472 10.255 14.723 9.458 15.285 8.721 C15.877 7.991 16.232 7.061 16.232 6.048 C16.232 3.712 14.347 1.818 12.016 1.801 L12 1.8 L11.984 1.801 C9.653 1.818 7.768 3.712 7.768 6.048 C7.768 7.061 8.123 7.991 8.715 8.721 C9.277 9.458 10.528 10.255 11.101 11.603 C11.142 11.699 11.219 11.881 11.304 12.185 C10.245 11.553 9.557 10.541 8.915 10.051 C8.185 9.459 7.255 9.104 6.242 9.104 C3.896 9.104 1.994 11.006 1.994 13.352 C1.994 15.698 3.896 17.599 6.242 17.599 C7.255 17.599 8.185 17.245 8.915 16.653 C9.605 16.126 10.348 14.996 11.547 14.384 L11.549 15.204 C11.549 18.243 9.916 20.202 7.023 21.82 L7.023 22.2 L16.978 22.2 L16.978 21.82 C14.084 20.202 12.451 18.243 12.451 15.204 L12.453 14.384 C13.652 14.996 14.395 16.126 15.085 16.653 C15.815 17.245 16.745 17.599 17.758 17.599 C20.104 17.599 22.006 15.698 22.006 13.352 C22.006 11.006 20.104 9.104 17.758 9.104 Z"/>
+  </defs>
+
+  <!-- 1. Deep void & radial crimson cyber-grid -->
+  <rect width="1600" height="900" fill="#020001"/>
+  <ellipse cx="800" cy="450" rx="840" ry="540" fill="url(#aura-grad)"/>
+  <rect width="1600" height="900" fill="url(#grid-pat)" mask="url(#grid-mask)"/>
+  <line x1="800" y1="0" x2="800" y2="900" stroke="rgba(255, 86, 58, 0.24)" stroke-width="1.2" mask="url(#grid-mask)"/>
+  <line x1="0" y1="450" x2="1600" y2="450" stroke="rgba(255, 86, 58, 0.24)" stroke-width="1.2" mask="url(#grid-mask)"/>
+
+  <!-- Radial circuit guide rays -->
+  <g transform="translate(800 450)" stroke="rgba(255, 76, 52, 0.22)" stroke-width="0.95" stroke-dasharray="5 9">
+    <line x1="212" y1="94" x2="712" y2="317"/>
+    <line x1="130" y1="192" x2="436" y2="647"/>
+    <line x1="-130" y1="192" x2="-436" y2="647"/>
+    <line x1="-212" y1="94" x2="-712" y2="317"/>
+    <line x1="-212" y1="-94" x2="-712" y2="-317"/>
+    <line x1="-130" y1="-192" x2="-436" y2="-647"/>
+    <line x1="130" y1="-192" x2="436" y2="-647"/>
+    <line x1="212" y1="-94" x2="712" y2="-317"/>
+  </g>
+
+  <!-- 2. Pinpoint ember starlight -->
+  <g>
+    <circle cx="130" cy="118" r="1.4" fill="#ffe4d4" class="twinkle-a"/>
+    <circle cx="240" cy="390" r="1.1" fill="#ff583a" opacity="0.62"/>
+    <circle cx="182" cy="760" r="1.8" fill="#ffb05a" class="twinkle-b"/>
+    <circle cx="388" cy="126" r="1.2" fill="#ff583a" opacity="0.58"/>
+    <circle cx="486" cy="792" r="1.5" fill="#ffe4d4" class="twinkle-a"/>
+    <circle cx="645" cy="96" r="1.2" fill="#ffb05a" opacity="0.68"/>
+    <circle cx="610" cy="828" r="1.6" fill="#ff583a" class="twinkle-b"/>
+    <circle cx="965" cy="108" r="1.3" fill="#ffe4d4" class="twinkle-b"/>
+    <circle cx="998" cy="810" r="1.4" fill="#ffb05a" opacity="0.72"/>
+    <circle cx="1148" cy="134" r="1.7" fill="#ff583a" class="twinkle-a"/>
+    <circle cx="1190" cy="788" r="1.2" fill="#ffe4d4" opacity="0.62"/>
+    <circle cx="1392" cy="144" r="1.5" fill="#ffb05a" class="twinkle-b"/>
+    <circle cx="1450" cy="410" r="1.2" fill="#ff583a" opacity="0.56"/>
+    <circle cx="1420" cy="754" r="1.7" fill="#ffe4d4" class="twinkle-a"/>
+    <circle cx="465" cy="492" r="1.1" fill="#ffb05a" opacity="0.6"/>
+    <circle cx="1132" cy="432" r="1.2" fill="#ffe4d4" opacity="0.64"/>
+    <circle cx="715" cy="750" r="1.3" fill="#ff583a" opacity="0.66"/>
+    <circle cx="892" cy="162" r="1.1" fill="#ffe4d4" opacity="0.66"/>
+  </g>
+
+  <!-- 3. Crossing diagonal crimson laser beams + traveling energy pulse -->
+  <g stroke-linecap="round">
+    <g opacity="0.96">
+      <line x1="-40" y1="20" x2="1640" y2="880" stroke="url(#laser-x1)" stroke-width="26" stroke-opacity="0.16"/>
+      <line x1="-40" y1="20" x2="1640" y2="880" stroke="url(#laser-x1)" stroke-width="6.5" stroke-opacity="0.48"/>
+      <line x1="-40" y1="20" x2="1640" y2="880" stroke="url(#laser-x1)" stroke-width="1.6" stroke-opacity="0.9"/>
+      <line x1="-40" y1="20" x2="1640" y2="880" stroke="#fff6f0" stroke-width="2.2" stroke-opacity="0.65" class="laser-sweep"/>
+    </g>
+    <g opacity="0.96">
+      <line x1="-40" y1="880" x2="1640" y2="20" stroke="url(#laser-x2)" stroke-width="26" stroke-opacity="0.16"/>
+      <line x1="-40" y1="880" x2="1640" y2="20" stroke="url(#laser-x2)" stroke-width="6.5" stroke-opacity="0.48"/>
+      <line x1="-40" y1="880" x2="1640" y2="20" stroke="url(#laser-x2)" stroke-width="1.6" stroke-opacity="0.9"/>
+      <line x1="-40" y1="880" x2="1640" y2="20" stroke="#fff6f0" stroke-width="2.2" stroke-opacity="0.65" class="laser-sweep-alt"/>
+    </g>
+    <g opacity="0.82">
+      <line x1="250" y1="-30" x2="1350" y2="930" stroke="url(#laser-d1)" stroke-width="20" stroke-opacity="0.13"/>
+      <line x1="250" y1="-30" x2="1350" y2="930" stroke="url(#laser-d1)" stroke-width="5" stroke-opacity="0.42"/>
+      <line x1="250" y1="-30" x2="1350" y2="930" stroke="url(#laser-d1)" stroke-width="1.35" stroke-opacity="0.84"/>
+    </g>
+    <g opacity="0.82">
+      <line x1="1350" y1="-30" x2="250" y2="930" stroke="url(#laser-d2)" stroke-width="20" stroke-opacity="0.13"/>
+      <line x1="1350" y1="-30" x2="250" y2="930" stroke="url(#laser-d2)" stroke-width="5" stroke-opacity="0.42"/>
+      <line x1="1350" y1="-30" x2="250" y2="930" stroke="url(#laser-d2)" stroke-width="1.35" stroke-opacity="0.84"/>
+    </g>
+    <g opacity="0.58">
+      <line x1="-40" y1="560" x2="1640" y2="380" stroke="url(#laser-h1)" stroke-width="14" stroke-opacity="0.1"/>
+      <line x1="-40" y1="560" x2="1640" y2="380" stroke="url(#laser-h1)" stroke-width="3.6" stroke-opacity="0.36"/>
+      <line x1="-40" y1="560" x2="1640" y2="380" stroke="url(#laser-h1)" stroke-width="1.1" stroke-opacity="0.78"/>
+    </g>
+    <g opacity="0.44">
+      <line x1="-40" y1="340" x2="1640" y2="520" stroke="url(#laser-h2)" stroke-width="12" stroke-opacity="0.1"/>
+      <line x1="-40" y1="340" x2="1640" y2="520" stroke="url(#laser-h2)" stroke-width="3.2" stroke-opacity="0.32"/>
+      <line x1="-40" y1="340" x2="1640" y2="520" stroke="url(#laser-h2)" stroke-width="1" stroke-opacity="0.72"/>
+    </g>
+  </g>
+
+  <!-- 4. Looping crimson eclipse vortex portal -->
+  <g transform="translate(800 450)">
+    <g class="core-pulse">
+      <circle r="360" fill="url(#eclipse-grad)"/>
+    </g>
+
+    <g class="vortex-cw">
+      <path d="M -185.5 -49.7 A 192 192 0 0 1 191.3 16.7" fill="none" stroke="url(#plasma-a)" stroke-width="28" stroke-linecap="round" opacity="0.8"/>
+      <path d="M -14.3 -163.4 A 164 164 0 0 1 86.9 139.1" fill="none" stroke="url(#plasma-a)" stroke-width="18" stroke-linecap="round" opacity="0.68"/>
+      <path d="M 121.8 -64.8 A 138 138 0 0 1 -64.8 121.8" fill="none" stroke="url(#plasma-a)" stroke-width="11" stroke-linecap="round" opacity="0.58"/>
+    </g>
+
+    <g class="vortex-ccw">
+      <path d="M 173.1 56.2 A 182 182 0 0 1 -181.9 6.3" fill="none" stroke="url(#plasma-b)" stroke-width="24" stroke-linecap="round" opacity="0.76"/>
+      <path d="M 0 156 A 156 156 0 0 1 -65.9 -141.4" fill="none" stroke="url(#plasma-b)" stroke-width="16" stroke-linecap="round" opacity="0.64"/>
+      <path d="M -121.4 56.6 A 134 134 0 0 1 67 -116" fill="none" stroke="url(#plasma-b)" stroke-width="10" stroke-linecap="round" opacity="0.56"/>
+    </g>
+
+    <circle r="148" fill="url(#void-grad)"/>
+
+    <circle r="227" fill="none" stroke="#140407" stroke-width="13" opacity="0.95"/>
+    <circle r="218" fill="none" stroke="#ff2a16" stroke-width="22" opacity="0.34"/>
+    <circle r="218" fill="none" stroke="#ff6b40" stroke-width="6.5" opacity="0.88"/>
+    <circle r="218" fill="none" stroke="#fff0e6" stroke-width="1.9" opacity="0.95"/>
+  </g>
+
+  <!-- 5. Looping concentric cyber-HUD rings, compass ticks & dual sub-reticles -->
+  <g transform="translate(800 450)">
+    <circle r="252" fill="none" stroke="rgba(255, 102, 74, 0.72)" stroke-width="1.4"/>
+    <circle r="316" fill="none" stroke="rgba(255, 82, 58, 0.54)" stroke-width="1.15"/>
+
+    <g class="hud-ccw">
+      <circle r="372" fill="none" stroke="rgba(255, 68, 46, 0.42)" stroke-width="1.0" stroke-dasharray="10 12"/>
+    </g>
+
+    <!-- 72 compass ticks via 12x 30deg wedges -->
+    <g>
+      <use href="#tick-wedge"/>
+      <use href="#tick-wedge" transform="rotate(30)"/>
+      <use href="#tick-wedge" transform="rotate(60)"/>
+      <use href="#tick-wedge" transform="rotate(90)"/>
+      <use href="#tick-wedge" transform="rotate(120)"/>
+      <use href="#tick-wedge" transform="rotate(150)"/>
+      <use href="#tick-wedge" transform="rotate(180)"/>
+      <use href="#tick-wedge" transform="rotate(210)"/>
+      <use href="#tick-wedge" transform="rotate(240)"/>
+      <use href="#tick-wedge" transform="rotate(270)"/>
+      <use href="#tick-wedge" transform="rotate(300)"/>
+      <use href="#tick-wedge" transform="rotate(330)"/>
+    </g>
+
+    <!-- Cardinal crosshair lines -->
+    <g stroke="rgba(255, 112, 86, 0.54)" stroke-width="1.15">
+      <line x1="238" y1="0" x2="446" y2="0"/>
+      <line x1="-238" y1="0" x2="-446" y2="0"/>
+      <line x1="0" y1="238" x2="0" y2="446"/>
+      <line x1="0" y1="-238" x2="0" y2="-446"/>
+    </g>
+
+    <!-- Looping segmented HUD arc brackets -->
+    <g class="hud-cw" fill="none">
+      <path d="M 230.1 -179.8 A 292 292 0 0 1 242.1 163.3" stroke="rgba(255, 152, 120, 0.84)" stroke-width="5.2"/>
+      <path d="M 109.4 270.7 A 292 292 0 0 1 -202.8 210" stroke="rgba(255, 78, 52, 0.74)" stroke-width="5.2"/>
+      <path d="M -285.6 60.7 A 292 292 0 0 1 -210 -202.8" stroke="rgba(255, 152, 120, 0.84)" stroke-width="5.2"/>
+      <path d="M -50.7 -287.6 A 292 292 0 0 1 163.3 -242.1" stroke="rgba(255, 78, 52, 0.74)" stroke-width="5.2"/>
+      <path d="M 332.6 70.7 A 340 340 0 0 1 47.3 336.7" stroke="rgba(255, 200, 180, 0.7)" stroke-width="2.8"/>
+      <path d="M -267.9 209.3 A 340 340 0 0 1 -305.6 -149" stroke="rgba(255, 86, 60, 0.62)" stroke-width="2.8"/>
+      <path d="M -143.7 -308.1 A 340 340 0 0 1 278.5 -195" stroke="rgba(255, 200, 180, 0.64)" stroke-width="2.8"/>
+    </g>
+
+    <!-- Optical rim flares -->
+    <g class="core-pulse">
+      <circle cx="-192" cy="-156" r="46" fill="url(#flare-grad)"/>
+      <circle cx="194" cy="-152" r="42" fill="url(#flare-grad)"/>
+      <circle cx="0" cy="218" r="52" fill="url(#flare-grad)"/>
+    </g>
+  </g>
+
+  <!-- Dual flanking sub-reticles -->
+  <g transform="translate(576 256)">
+    <circle r="70" fill="none" stroke="rgba(255, 102, 74, 0.66)" stroke-width="1.35"/>
+    <circle r="53" fill="none" stroke="rgba(255, 156, 126, 0.54)" stroke-width="1.1"/>
+    <circle r="34" fill="none" stroke="rgba(255, 86, 58, 0.52)" stroke-width="1"/>
+    <use href="#sub-tick-quad"/>
+    <use href="#sub-tick-quad" transform="rotate(90)"/>
+    <use href="#sub-tick-quad" transform="rotate(180)"/>
+    <use href="#sub-tick-quad" transform="rotate(270)"/>
+    <g class="sub-cw" fill="none" stroke-width="2.8">
+      <path d="M 38.1 -22 A 44 44 0 0 1 18.6 39.9" stroke="rgba(255, 178, 152, 0.84)"/>
+      <path d="M -38.1 22 A 44 44 0 0 1 -18.6 -39.9" stroke="rgba(255, 82, 56, 0.84)"/>
+    </g>
+  </g>
+
+  <g transform="translate(1024 256)">
+    <circle r="70" fill="none" stroke="rgba(255, 102, 74, 0.66)" stroke-width="1.35"/>
+    <circle r="53" fill="none" stroke="rgba(255, 156, 126, 0.54)" stroke-width="1.1"/>
+    <circle r="34" fill="none" stroke="rgba(255, 86, 58, 0.52)" stroke-width="1"/>
+    <use href="#sub-tick-quad"/>
+    <use href="#sub-tick-quad" transform="rotate(90)"/>
+    <use href="#sub-tick-quad" transform="rotate(180)"/>
+    <use href="#sub-tick-quad" transform="rotate(270)"/>
+    <g class="sub-ccw" fill="none" stroke-width="2.8">
+      <path d="M 38.1 -22 A 44 44 0 0 1 18.6 39.9" stroke="rgba(255, 178, 152, 0.84)"/>
+      <path d="M -38.1 22 A 44 44 0 0 1 -18.6 -39.9" stroke="rgba(255, 82, 56, 0.84)"/>
+    </g>
+  </g>
+
+  <!-- 6. Static obsidian shards -->
+  <g fill="#17090d" stroke="rgba(255, 102, 74, 0.78)" stroke-width="1.1" opacity="0.9">
+    <polygon points="0,-16 12.5,0 0,14.4 -11.5,0.1" transform="translate(548 412) rotate(-22)"/>
+    <polygon points="0,-13 10.1,0 0,11.7 -9.4,0.1" transform="translate(512 560) rotate(38)"/>
+    <polygon points="0,-14 10.9,0 0,12.6 -10.1,0.1" transform="translate(638 684) rotate(-14)"/>
+    <polygon points="0,-15 11.7,0 0,13.5 -10.8,0.1" transform="translate(1048 424) rotate(28)"/>
+    <polygon points="0,-13 10.1,0 0,11.7 -9.4,0.1" transform="translate(1082 570) rotate(-34)"/>
+    <polygon points="0,-14 10.9,0 0,12.6 -10.1,0.1" transform="translate(945 684) rotate(19)"/>
+    <polygon points="0,-12 9.4,0 0,10.8 -8.6,0.1" transform="translate(716 164) rotate(42)"/>
+    <polygon points="0,-13 10.1,0 0,11.7 -9.4,0.1" transform="translate(892 170) rotate(-28)"/>
+  </g>
+
+  <!-- 7. Four sculpted metallic-bevel suit emblems -->
+  <!-- Spade (top-left, gunmetal chrome) -->
+  <g transform="translate(318 235) rotate(-18) scale(12.6) translate(-12 -12)">
+    <use href="#geo-spade" fill="#ff321c" opacity="0.26" transform="translate(12 12) scale(1.08) translate(-12 -12)"/>
+    <use href="#geo-spade" fill="url(#suit-black-rim)"/>
+    <use href="#geo-spade" fill="url(#suit-black-body)" transform="translate(12 12) scale(0.92) translate(-12 -12)"/>
+    <use href="#geo-spade" fill="url(#suit-black-core)" stroke="rgba(255, 102, 76, 0.45)" stroke-width="0.26" transform="translate(12 12) scale(0.74) translate(-12 -12)"/>
+    <path d="M12 4.5 L12 10.2 L9.2 13.4 M12 10.2 L14.8 13.6" fill="none" stroke="#ff684a" stroke-width="0.34" stroke-linecap="round" stroke-linejoin="round" class="seam-pulse"/>
+  </g>
+
+  <!-- Heart (top-right, crimson anodized metal) -->
+  <g transform="translate(1282 235) rotate(15) scale(12.2) translate(-12 -12)">
+    <use href="#geo-heart" fill="#ff321c" opacity="0.34" transform="translate(12 12) scale(1.08) translate(-12 -12)"/>
+    <use href="#geo-heart" fill="url(#suit-red-rim)"/>
+    <use href="#geo-heart" fill="url(#suit-red-body)" transform="translate(12 12) scale(0.92) translate(-12 -12)"/>
+    <use href="#geo-heart" fill="url(#suit-red-core)" stroke="rgba(255, 168, 134, 0.56)" stroke-width="0.26" transform="translate(12 12) scale(0.74) translate(-12 -12)"/>
+    <path d="M7.5 6.8 L11.6 10.8 L11.6 16.8 M16.4 7.2 L11.6 10.8" fill="none" stroke="#ffb89e" stroke-width="0.34" stroke-linecap="round" stroke-linejoin="round" class="seam-pulse seam-delay"/>
+  </g>
+
+  <!-- Diamond (bottom-left, crimson anodized metal) -->
+  <g transform="translate(358 668) rotate(-14) scale(11.8) translate(-12 -12)">
+    <use href="#geo-diamond" fill="#ff321c" opacity="0.34" transform="translate(12 12) scale(1.08) translate(-12 -12)"/>
+    <use href="#geo-diamond" fill="url(#suit-red-rim)"/>
+    <use href="#geo-diamond" fill="url(#suit-red-body)" transform="translate(12 12) scale(0.92) translate(-12 -12)"/>
+    <use href="#geo-diamond" fill="url(#suit-red-core)" stroke="rgba(255, 168, 134, 0.56)" stroke-width="0.26" transform="translate(12 12) scale(0.74) translate(-12 -12)"/>
+    <use href="#geo-diamond" fill="none" stroke="#ffb89e" stroke-width="0.58" transform="translate(12 12) scale(0.56) translate(-12 -12)" class="seam-pulse seam-delay"/>
+  </g>
+
+  <!-- Club (bottom-right, gunmetal chrome) -->
+  <g transform="translate(1242 668) rotate(16) scale(12.6) translate(-12 -12)">
+    <use href="#geo-club" fill="#ff321c" opacity="0.26" transform="translate(12 12) scale(1.08) translate(-12 -12)"/>
+    <use href="#geo-club" fill="url(#suit-black-rim)"/>
+    <use href="#geo-club" fill="url(#suit-black-body)" transform="translate(12 12) scale(0.92) translate(-12 -12)"/>
+    <use href="#geo-club" fill="url(#suit-black-core)" stroke="rgba(255, 102, 76, 0.45)" stroke-width="0.26" transform="translate(12 12) scale(0.74) translate(-12 -12)"/>
+    <path d="M12 6.8 L12 13.4 M8.2 13.4 L12 13.4 L15.8 13.4" fill="none" stroke="#ff684a" stroke-width="0.34" stroke-linecap="round" stroke-linejoin="round" class="seam-pulse"/>
+  </g>
+</svg>
