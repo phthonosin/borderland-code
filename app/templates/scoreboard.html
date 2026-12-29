@@ -9,10 +9,10 @@
       <h1>Scoreboard</h1>
     </div>
   </div>
-  <section class="scoreboard-monitor" aria-label="Live temporal monitor of team standings">
+  <section class="scoreboard-monitor" aria-label="Live standings monitor of team progress">
     <div class="monitor-bar">
-      <span class="monitor-title"><span class="pulse-dot mini"></span>TEMPORAL MONITOR // TEAM TIMELINES</span>
-      <span class="monitor-meta" id="monitor-meta">SYNCING TELEMETRY</span>
+      <span class="monitor-title"><span class="pulse-dot mini"></span>LIVE STANDINGS // TEAM PROGRESS</span>
+      <span class="monitor-meta" id="monitor-meta">SYNCING STANDINGS</span>
     </div>
     <div class="monitor-frame">
       <temporal-monitor
@@ -25,8 +25,8 @@
         curvature="true"
         auto-events="false"
         interactive="false"
-        unit-id="BORDERLAND ARENA // TEMPORAL FEED"
-        timeline-id="LIVE STANDINGS // TEAM TIMELINES"
+        unit-id="BORDERLAND ARENA // LIVE SCOREBOARD"
+        timeline-id="LIVE STANDINGS // TEAM PROGRESS"
       ></temporal-monitor>
     </div>
   </section>
@@ -53,6 +53,6 @@
 </section>
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='vendor/temporal-monitor.bundle.js') }}"></script>
-<script src="{{ url_for('static', filename='scoreboard.js') }}?v=4"></script>
+<script src="{{ url_for('static', filename='vendor/temporal-monitor.bundle.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='scoreboard.js') }}?v=5"></script>
 {% endblock %}

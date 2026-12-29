@@ -57,7 +57,7 @@ def load_image(filename, colorspace="sRGB"):
     return img
 
 
-def make_clean_suit_material(name, color, metallic=0.92, roughness=0.22, emission_color=(0.0, 0.0, 0.0), emission_strength=0.0):
+def make_clean_suit_material(name, color, metallic=0.92, roughness=0.22, emission_color=(0.0, 0.0, 0.0), emission_strength=0.0, coat_weight=1.0, coat_roughness=0.04):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -69,6 +69,10 @@ def make_clean_suit_material(name, color, metallic=0.92, roughness=0.22, emissio
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Emission Color"].default_value = (*emission_color, 1.0)
     bsdf.inputs["Emission Strength"].default_value = emission_strength
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = coat_weight
+        bsdf.inputs["Coat Roughness"].default_value = coat_roughness
+        bsdf.inputs["Coat IOR"].default_value = 1.56
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     return mat
 
@@ -92,7 +96,7 @@ def make_emissive_material(name, color, strength=4.0, alpha=1.0):
     return mat
 
 
-def make_metal_material(name, color, metallic=0.92, roughness=0.28):
+def make_metal_material(name, color, metallic=0.92, roughness=0.28, coat_weight=0.85, coat_roughness=0.05):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -102,6 +106,10 @@ def make_metal_material(name, color, metallic=0.92, roughness=0.28):
     bsdf.inputs["Base Color"].default_value = (*color, 1.0)
     bsdf.inputs["Metallic"].default_value = metallic
     bsdf.inputs["Roughness"].default_value = roughness
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = coat_weight
+        bsdf.inputs["Coat Roughness"].default_value = coat_roughness
+        bsdf.inputs["Coat IOR"].default_value = 1.56
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     return mat
 
@@ -257,24 +265,24 @@ def create_curve_extrude(name, contours, depth, bevel_depth, bevel_res, mat, sca
     return obj
 
 
-def build_sculpted_suit(name, contours, body_mat, rim_mat, glow_mat, coll, loc, rot_deg, scale=1.0):
-    """Build a multi-tiered beveled, recessed metallic 3D suit matching the banner."""
+def build_sculpted_suit(name, contours, body_mat, rim_mat, glow_mat, groove_mat, coll, loc, rot_deg, scale=1.0):
+    """Build a CNC hard-surface multi-tiered beveled, clearcoated 3D suit."""
     parent = bpy.data.objects.new(name, None)
     parent.location = loc
     parent.rotation_euler = Euler([math.radians(a) for a in rot_deg], "XYZ")
     parent.scale = (scale, scale, scale)
     coll.objects.link(parent)
 
-    # 1. Outer sculpted heavy beveled chassis
-    outer = create_curve_extrude(f"{name}_Chassis", contours, depth=0.14, bevel_depth=0.048, bevel_res=3, mat=rim_mat, scale_xy=1.0)
-    # 2. Glowing crimson/orange inlay seam tucked around the stepped edge
-    seam = create_curve_extrude(f"{name}_Seam", contours, depth=0.155, bevel_depth=0.02, bevel_res=1, mat=glow_mat, scale_xy=0.90)
-    # 3. Inner recessed cracked metallic hero face plate (stands proud cleanly over seam)
-    inner = create_curve_extrude(f"{name}_Core", contours, depth=0.175, bevel_depth=0.032, bevel_res=2, mat=body_mat, scale_xy=0.83)
+    # 1. Outer heavy chamfered armor chassis
+    outer = create_curve_extrude(f"{name}_Chassis", contours, depth=0.145, bevel_depth=0.052, bevel_res=4, mat=rim_mat, scale_xy=1.0)
+    # 2. Recessed dark machined step bezel for crisp hard-surface panel separation
+    step = create_curve_extrude(f"{name}_Bezel", contours, depth=0.158, bevel_depth=0.024, bevel_res=2, mat=groove_mat, scale_xy=0.925)
+    # 3. Thin glowing crimson inlay seam tucked inside the step groove
+    seam = create_curve_extrude(f"{name}_Seam", contours, depth=0.168, bevel_depth=0.015, bevel_res=1, mat=glow_mat, scale_xy=0.885)
+    # 4. Raised clearcoated hero armor core plate (catches crisp studio reflections)
+    inner = create_curve_extrude(f"{name}_Core", contours, depth=0.192, bevel_depth=0.028, bevel_res=3, mat=body_mat, scale_xy=0.82)
 
-    for part in (outer, seam, inner):
-        bpy.ops.object.select_all(action="DESELECT")
-        # Move into suit collection cleanly
+    for part in (outer, step, seam, inner):
         for c in list(part.users_collection):
             c.objects.unlink(part)
         coll.objects.link(part)
@@ -416,8 +424,9 @@ def build_scene():
         "Mat_Suit_Red", (0.58, 0.04, 0.035), metallic=0.90, roughness=0.18,
         emission_color=(0.75, 0.06, 0.04), emission_strength=0.32,
     )
-    mat_rim_black = make_metal_material("Mat_Rim_Black", (0.34, 0.37, 0.44), metallic=0.96, roughness=0.18)
-    mat_rim_red = make_metal_material("Mat_Rim_Red", (0.85, 0.16, 0.12), metallic=0.94, roughness=0.16)
+    mat_rim_black = make_metal_material("Mat_Rim_Black", (0.34, 0.37, 0.44), metallic=0.96, roughness=0.16, coat_weight=1.0, coat_roughness=0.035)
+    mat_rim_red = make_metal_material("Mat_Rim_Red", (0.85, 0.16, 0.12), metallic=0.94, roughness=0.15, coat_weight=1.0, coat_roughness=0.035)
+    mat_groove = make_metal_material("Mat_Groove_Dark", (0.04, 0.04, 0.05), metallic=0.90, roughness=0.34, coat_weight=0.4, coat_roughness=0.12)
     mat_seam_glow = make_emissive_material("Mat_Seam_Glow", (1.0, 0.14, 0.07), strength=3.4)
 
     mat_portal_core = make_emissive_material("Mat_Portal_Core", (1.0, 0.56, 0.38), strength=7.2)
@@ -451,9 +460,28 @@ def build_scene():
     for obj in [
         make_torus("Portal_Main_Core", 1.98, 0.048, mat_portal_core, coll, 0.02, 128, 16),
         make_torus("Portal_Main_Halo", 2.02, 0.095, mat_portal_red, coll, -0.04, 128, 16),
-        make_torus("Portal_Main_Housing", 2.15, 0.045, mat_housing, coll, -0.08, 128, 14),
+        make_torus("Portal_Main_Housing", 2.15, 0.062, mat_housing, coll, -0.08, 128, 16),
     ]:
         obj.parent = portal_main
+    # Hard-surface machined armor collar clamps around the main portal ring
+    for ci in range(8):
+        ang = ci * (2 * math.pi / 8) + math.pi / 8
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(math.cos(ang) * 2.18, math.sin(ang) * 2.18, -0.06))
+        cl = bpy.context.active_object
+        cl.name = f"Portal_Clamp_{ci}"
+        cl.scale = (0.18, 0.42, 0.14)
+        cl.rotation_euler = (0, 0, ang)
+        bev = cl.modifiers.new("Bevel", "BEVEL")
+        bev.width = 0.04
+        bev.segments = 2
+        bpy.ops.object.modifier_apply(modifier=bev.name)
+        for poly in cl.data.polygons:
+            poly.use_smooth = True
+        for c in list(cl.users_collection):
+            c.objects.unlink(cl)
+        coll.objects.link(cl)
+        cl.data.materials.append(mat_rim_black)
+        cl.parent = portal_main
 
     tech_a = bpy.data.objects.new("Portal_Ring_TechA", None)
     tech_a.location = (0, 0.2, -0.42)
@@ -509,27 +537,27 @@ def build_scene():
         obj.parent = lasers_group
 
     # ------------------------------------------------------------------
-    # 4. Four Simple, Clean Beveled Metallic 3D Card Suits (facing viewer)
+    # 4. Four Hard-Surface Clearcoated Metallic 3D Card Suits (facing viewer)
     # ------------------------------------------------------------------
     build_sculpted_suit(
-        "Suit_Spade", spade_contours(), mat_suit_black, mat_rim_black, mat_seam_glow, coll,
+        "Suit_Spade", spade_contours(), mat_suit_black, mat_rim_black, mat_seam_glow, mat_groove, coll,
         loc=(-2.62, 0.78, 0.95), rot_deg=(0, 6, -12), scale=0.78,
     )
     build_sculpted_suit(
-        "Suit_Heart", heart_contours(), mat_suit_red, mat_rim_red, mat_seam_glow, coll,
+        "Suit_Heart", heart_contours(), mat_suit_red, mat_rim_red, mat_seam_glow, mat_groove, coll,
         loc=(2.62, 0.80, 0.95), rot_deg=(0, -6, 10), scale=0.76,
     )
     build_sculpted_suit(
-        "Suit_Diamond", diamond_contours(), mat_suit_red, mat_rim_red, mat_seam_glow, coll,
+        "Suit_Diamond", diamond_contours(), mat_suit_red, mat_rim_red, mat_seam_glow, mat_groove, coll,
         loc=(-1.92, -1.28, 1.0), rot_deg=(0, 5, -10), scale=0.74,
     )
     build_sculpted_suit(
-        "Suit_Club", club_contours(), mat_suit_black, mat_rim_black, mat_seam_glow, coll,
+        "Suit_Club", club_contours(), mat_suit_black, mat_rim_black, mat_seam_glow, mat_groove, coll,
         loc=(1.96, -1.28, 1.0), rot_deg=(0, -5, 10), scale=0.78,
     )
 
     # ------------------------------------------------------------------
-    # 5. Faceted Floating Dark Metallic Debris Shards
+    # 5. Faceted Hard-Surface Beveled Armor Debris Shards
     # ------------------------------------------------------------------
     shards_grp = bpy.data.objects.new("Shards_Group", None)
     coll.objects.link(shards_grp)
@@ -539,11 +567,15 @@ def build_scene():
         x = math.cos(ang) * rad
         y = math.sin(ang) * rad * 0.85 + 0.1
         z = random.uniform(-0.3, 1.5)
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=random.uniform(0.06, 0.17), location=(x, y, z))
+        bpy.ops.mesh.primitive_cube_add(size=random.uniform(0.11, 0.24), location=(x, y, z))
         sh = bpy.context.active_object
         sh.name = f"Shard_{i}"
-        sh.scale = (random.uniform(0.45, 1.5), random.uniform(0.35, 1.1), random.uniform(0.25, 0.7))
+        sh.scale = (random.uniform(0.45, 1.5), random.uniform(0.30, 1.0), random.uniform(0.18, 0.42))
         sh.rotation_euler = (random.uniform(0, 6.28), random.uniform(0, 6.28), random.uniform(0, 6.28))
+        bev = sh.modifiers.new("Bevel", "BEVEL")
+        bev.width = 0.032
+        bev.segments = 1
+        bpy.ops.object.modifier_apply(modifier=bev.name)
         for c in list(sh.users_collection):
             c.objects.unlink(sh)
         coll.objects.link(sh)

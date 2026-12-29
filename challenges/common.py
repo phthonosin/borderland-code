@@ -375,7 +375,7 @@ def page(title: str, body: str) -> str:
 </head>
 <body data-page="challenge">
   <div class="fx" aria-hidden="true">
-    <canvas id="fx3d" class="fx-3d" data-glb="{base}/static/models/borderland_scene.glb?v=2"></canvas>
+    <canvas id="fx3d" class="fx-3d" data-glb="{base}/static/models/borderland_scene.glb?v=7"></canvas>
   </div>
   <header class="topbar">
     <a class="brand" href="{base}/dashboard">
@@ -404,7 +404,7 @@ def page(title: str, body: str) -> str:
     <div class="challenge-kicker"><span class="status-dot"></span> CHALLENGE NODE // {safe_title}</div>
     {body}
   </main>
-  <script type="module" src="{base}/static/fx3d_glb.js?v=5"></script>
+  <script type="module" src="{base}/static/fx3d_glb.js?v=10"></script>
 </body>
 </html>"""
 

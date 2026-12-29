@@ -1,12 +1,6 @@
-/* Borderland Protocol — Interactive Blender 3D Scene (.glb) in Three.js.
-   Loads /static/models/borderland_scene.glb (built in Blender 5.2.3 LTS with
-   multi-tiered beveled recessed suits, packed PBR brushed-metal + crack maps,
-   swirling vortex disc, concentric HUD rings/ticks, dual sub-reticles, razor
-   diagonal lasers, and floating debris shards — zero bottom text).
-
-   Framed at a subtle 15° horizontal tilt (rotateX = -15°) with live cursor
-   3D parallax, independent 3D animation per element, raycast hover spin +
-   emissive crack ignition, click 360° spin impulse, and ambient embers. */
+/* Borderland Protocol — Hard-Surface 3D Scene (.glb) with Clearcoat,
+   Realistic Studio Lighting, and Real-Time Planar Floor Reflection
+   (Pure Three.js r169, zero extra deps). */
 
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
@@ -16,14 +10,14 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
   if (!canvas) return;
 
   const GLB_URL = canvas.dataset.glb || "/static/models/borderland_scene.glb";
-  // Face straight at the screen (no upward tilt)
-  const BASE_TILT_X = 0;
+  const BASE_TILT_X = 0; // Face straight at the screen
+  const FLOOR_Y = -2.35; // Reflective obsidian arena floor plane
 
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
-      alpha: true,
+      alpha: false,
       antialias: true,
       powerPreference: "high-performance",
     });
@@ -35,56 +29,79 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const isMobile = window.innerWidth < 760;
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setClearColor(0x000000, 0);
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr);
+  renderer.setClearColor(0x000000, 1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.96;
+  renderer.toneMappingExposure = 0.98;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x010001);
+
   const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100);
   camera.position.set(0, 0.15, 10.6);
 
-  /* ---------- Procedural studio environment map for crisp chrome reflections ---------- */
+  /* ---------- 1. Realistic Studio Strip-Softbox Environment (PMREM) ---------- */
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x080203);
-  const panelGeo = new THREE.PlaneGeometry(8, 8);
-  const addEnvPanel = (pos, color, lookAt = [0, 0, 0], scale = [1, 1, 1]) => {
-    const m = new THREE.Mesh(
-      panelGeo,
-      new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
-    );
+  envScene.background = new THREE.Color(0x050203);
+  const stripGeo = new THREE.PlaneGeometry(1, 1);
+  const addSoftbox = (pos, color, intensity, sx, sy, lookAt = [0, 0, 0]) => {
+    const c = new THREE.Color(color).multiplyScalar(intensity);
+    const m = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
     m.position.set(...pos);
-    m.scale.set(...scale);
+    m.scale.set(sx, sy, 1);
     m.lookAt(...lookAt);
     envScene.add(m);
   };
-  // Bright overhead silver key + crimson portal bounce + cool side fill
-  addEnvPanel([4, 7, 6], 0xfff0e6, [0, 0, 0], [1.4, 0.8, 1]);
-  addEnvPanel([0, 0.5, -5], 0xff2a18, [0, 0, 0], [1.8, 1.8, 1]);
-  addEnvPanel([-6, -1, 5], 0x8ea0cc, [0, 0, 0], [1.2, 1.0, 1]);
-  addEnvPanel([0, -7, 4], 0xaa1a14, [0, 0, 0], [1.6, 0.6, 1]);
-  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+  // Overhead wide linear silver strip light (sculpts glossy clearcoat bevel highlights)
+  addSoftbox([0, 9.5, 4.5], 0xffffff, 3.8, 19, 2.6);
+  // Crisp horizontal horizon reflection bar (sweeps across curved chrome faces)
+  addSoftbox([0, 1.4, 9.5], 0xffeef0, 2.4, 16, 1.2);
+  // Warm tungsten key softbox (upper-right)
+  addSoftbox([7.5, 5.2, 6.2], 0xfff0df, 3.1, 6.0, 7.5);
+  // Cool steel-blue rim kicker (upper-left for mirror warm/cool contrast)
+  addSoftbox([-8.2, 4.0, 5.5], 0xa6c8ff, 2.8, 4.8, 8.5);
+  // Crimson portal backlight bounce
+  addSoftbox([0, 0.4, -7.0], 0xff2818, 2.2, 10.5, 7.5);
+  // Crisp vertical side fill strips so bevels gleam at every angle
+  addSoftbox([-9.5, -1.5, 2.0], 0x98b4e4, 1.8, 3.2, 6.5);
+  addSoftbox([9.5, -1.0, 2.5], 0xe25642, 1.5, 3.8, 6.0);
+  // Subtle dark floor card
+  addSoftbox([0, -8.0, 2.0], 0x260808, 0.7, 20, 14);
+  scene.environment = pmrem.fromScene(envScene, 0.02).texture;
   pmrem.dispose();
 
-  /* ---------- Lighting rig matching Blender scene ---------- */
-  const ambient = new THREE.AmbientLight(0x3a1012, 1.1);
-  scene.add(ambient);
-  const keyLight = new THREE.DirectionalLight(0xfff0e8, 2.4);
-  keyLight.position.set(4, 6, 7);
+  /* ---------- 2. Realistic Multi-Point Lighting Rig (dimmed portal, bright chrome speculars) ---------- */
+  const hemiLight = new THREE.HemisphereLight(0xdce6ff, 0x260506, 0.62);
+  scene.add(hemiLight);
+  const keyLight = new THREE.DirectionalLight(0xfff4ea, 2.75);
+  keyLight.position.set(5.5, 7.0, 7.5);
   scene.add(keyLight);
-  const rimRed = new THREE.PointLight(0xff2414, 9, 22, 1.6);
+  const coolRim = new THREE.DirectionalLight(0x9dc2ff, 1.65);
+  coolRim.position.set(-6.5, 3.2, 5.0);
+  scene.add(coolRim);
+  const rimRed = new THREE.PointLight(0xff2414, 8.5, 22, 1.6);
   rimRed.position.set(0, 0.3, 1.4);
   scene.add(rimRed);
-  const coolFill = new THREE.DirectionalLight(0x9fb4df, 1.1);
-  coolFill.position.set(-5, -2, 5);
-  scene.add(coolFill);
+  const floorBounce = new THREE.PointLight(0xc01a10, 4.5, 14, 1.8);
+  floorBounce.position.set(0, -1.9, 1.2);
+  scene.add(floorBounce);
+
+  /* ---------- Local Soft Hover Reflection Sheen (no hard circular sprite!) ---------- */
+  const hoverLight = new THREE.PointLight(0xfff0ea, 0, 6.5, 1.35);
+  scene.add(hoverLight);
+  const hoverLightTargetPos = new THREE.Vector3();
+  const hoverColorTarget = new THREE.Color(0xfff0ea);
+  let hoverGlowLevel = 0;
+  let hoverGlowTarget = 0;
 
   const stage = new THREE.Group();
   stage.rotation.x = BASE_TILT_X;
   scene.add(stage);
 
-  /* ---------- Full-screen crimson beam glow spanning edge-to-edge ---------- */
+  /* ---------- 3. Full-Screen Dimmed Crimson Beam Glow Layer ---------- */
   const beamGlowMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -116,27 +133,21 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
         vec2 p = vUv * 2.0 - 1.0;
         p.x *= uAspect;
         float pulse = 0.9 + 0.1 * sin(uTime * 1.4);
-
-        // Wide radiant portal glow filling full widescreen monitor (dimmed for clean UI contrast)
         float r = length(p - vec2(0.0, 0.05));
-        float wideAura = exp(-r * r * 0.55) * 0.12 * pulse;
-
-        // Soft full-screen diagonal crimson laser glow halos matching Blender beams
-        float b1 = beamLine(p - vec2(0.0, 0.06), -0.52, 24.0) * 0.10;
-        float b2 = beamLine(p - vec2(0.0, 0.06),  0.52, 24.0) * 0.10;
-        float b3 = beamLine(p - vec2(0.0, 0.06), -0.82, 32.0) * 0.075;
-        float b4 = beamLine(p - vec2(0.0, 0.06),  0.82, 32.0) * 0.075;
-        float b5 = beamLine(p - vec2(0.0, 0.0),  -0.06, 40.0) * 0.06;
-        // Thin subtle hot cores reaching full viewport corners
-        float c1 = beamLine(p - vec2(0.0, 0.06), -0.52, 1100.0) * 0.14;
-        float c2 = beamLine(p - vec2(0.0, 0.06),  0.52, 1100.0) * 0.14;
-        float c3 = beamLine(p - vec2(0.0, 0.06), -0.82, 1200.0) * 0.10;
-        float c4 = beamLine(p - vec2(0.0, 0.06),  0.82, 1200.0) * 0.10;
-
+        float wideAura = exp(-r * r * 0.55) * 0.11 * pulse;
+        float b1 = beamLine(p - vec2(0.0, 0.06), -0.52, 26.0) * 0.095;
+        float b2 = beamLine(p - vec2(0.0, 0.06),  0.52, 26.0) * 0.095;
+        float b3 = beamLine(p - vec2(0.0, 0.06), -0.82, 34.0) * 0.07;
+        float b4 = beamLine(p - vec2(0.0, 0.06),  0.82, 34.0) * 0.07;
+        float b5 = beamLine(p - vec2(0.0, 0.0),  -0.06, 44.0) * 0.055;
+        float c1 = beamLine(p - vec2(0.0, 0.06), -0.52, 1150.0) * 0.13;
+        float c2 = beamLine(p - vec2(0.0, 0.06),  0.52, 1150.0) * 0.13;
+        float c3 = beamLine(p - vec2(0.0, 0.06), -0.82, 1250.0) * 0.09;
+        float c4 = beamLine(p - vec2(0.0, 0.06),  0.82, 1250.0) * 0.09;
         float halo = wideAura + (b1 + b2 + b3 + b4 + b5) * pulse;
         float core = (c1 + c2 + c3 + c4) * pulse;
         vec3 col = vec3(0.82, 0.06, 0.04) * halo + vec3(0.95, 0.42, 0.28) * core;
-        gl_FragColor = vec4(col * uIntro, clamp((halo + core) * uIntro, 0.0, 0.65));
+        gl_FragColor = vec4(col * uIntro, clamp((halo + core) * uIntro, 0.0, 0.62));
       }
     `,
   });
@@ -145,7 +156,81 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
   beamGlowMesh.renderOrder = -10;
   scene.add(beamGlowMesh);
 
-  /* ---------- Ambient swirling embers across viewport ---------- */
+  /* ---------- 4. Real-Time Planar Reflection Obsidian Floor ---------- */
+  const reflScale = isMobile ? 0.4 : 0.55;
+  const reflRT = new THREE.WebGLRenderTarget(
+    Math.max(1, Math.floor(window.innerWidth * reflScale)),
+    Math.max(1, Math.floor(window.innerHeight * reflScale)),
+    { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }
+  );
+  const reflCam = new THREE.PerspectiveCamera();
+  const texMatrix = new THREE.Matrix4();
+  const biasMatrix = new THREE.Matrix4().set(
+    0.5, 0.0, 0.0, 0.5,
+    0.0, 0.5, 0.0, 0.5,
+    0.0, 0.0, 0.5, 0.5,
+    0.0, 0.0, 0.0, 1.0
+  );
+
+  const floorMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      tRefl: { value: reflRT.texture },
+      uTexMatrix: { value: texMatrix },
+      uTime: { value: 0 },
+      uIntro: { value: 1.0 },
+    },
+    vertexShader: /* glsl */ `
+      uniform mat4 uTexMatrix;
+      varying vec4 vReflUv;
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPos.xyz;
+        vReflUv = uTexMatrix * worldPos;
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform sampler2D tRefl;
+      uniform float uTime;
+      uniform float uIntro;
+      varying vec4 vReflUv;
+      varying vec3 vWorldPos;
+      void main() {
+        vec2 uv = vReflUv.xy / max(vReflUv.w, 0.0001);
+        // Subtle glossy volcanic-glass micro-ripple & 5-tap blur for realistic wet reflection
+        float rip = sin(vWorldPos.x * 3.8 + uTime * 0.7) * cos(vWorldPos.z * 3.2 - uTime * 0.5) * 0.0018;
+        uv += vec2(rip, rip * 0.7);
+        vec2 off = vec2(0.0022, 0.0032);
+        vec3 refl = texture2D(tRefl, uv).rgb * 0.36;
+        refl += texture2D(tRefl, uv + vec2( off.x, 0.0)).rgb * 0.16;
+        refl += texture2D(tRefl, uv + vec2(-off.x, 0.0)).rgb * 0.16;
+        refl += texture2D(tRefl, uv + vec2(0.0,  off.y)).rgb * 0.16;
+        refl += texture2D(tRefl, uv + vec2(0.0, -off.y)).rgb * 0.16;
+
+        // Grazing Fresnel + smooth elliptical distance falloff into pure obsidian void
+        vec3 viewDir = normalize(cameraPosition - vWorldPos);
+        float fres = pow(clamp(1.0 - max(viewDir.y, 0.0), 0.0, 1.0), 2.2);
+        float dist = length(vWorldPos.xz * vec2(0.145, 0.19));
+        float mask = (1.0 - smoothstep(0.32, 1.15, dist));
+        float alpha = clamp((0.18 + 0.52 * fres) * mask * uIntro, 0.0, 0.72);
+
+        // Subtle dark obsidian sheen + richer reflected suit/portal glow
+        vec3 base = vec3(0.014, 0.004, 0.005) + refl * (0.72 + 0.38 * fres);
+        gl_FragColor = vec4(base, alpha);
+      }
+    `,
+  });
+  const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(24, 16), floorMat);
+  floorMesh.rotation.x = -Math.PI / 2;
+  floorMesh.position.set(0, FLOOR_Y, 0);
+  floorMesh.renderOrder = -2;
+  scene.add(floorMesh);
+
+  /* ---------- 5. Ambient Swirling Embers + Click Burst Sparks ---------- */
   const COUNT = isMobile ? 420 : 900;
   const pPos = new Float32Array(COUNT * 3);
   const pAngle = new Float32Array(COUNT);
@@ -183,7 +268,7 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
     blending: THREE.AdditiveBlending,
     uniforms: {
       uTime: timeU,
-      uDpr: { value: renderer.getPixelRatio() },
+      uDpr: { value: dpr },
       uMouse: mouseWorldU,
       uMouseActive: mouseActiveU,
     },
@@ -212,7 +297,7 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
         gl_Position = projectionMatrix * mv;
         gl_PointSize = aSize * (28.0 / max(-mv.z, 0.9)) * uDpr;
         vHeat = aHeat;
-        vFade = (0.35 + 0.45 * sin(uTime * 1.5 + aSeed * 41.0)) * 0.68;
+        vFade = (0.35 + 0.45 * sin(uTime * 1.5 + aSeed * 41.0)) * 0.64;
       }
     `,
     fragmentShader: /* glsl */ `
@@ -266,10 +351,11 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
     burstCursor = (burstCursor + count) % BCOUNT;
   }
 
-  /* ---------- Load Blender GLB ---------- */
+  /* ---------- 7. Load Hard-Surface Clearcoated Blender GLB ---------- */
   const suitObjects = [];
   const rayTargets = [];
   let vortexMesh = null;
+  let portalMain = null;
   let techA = null;
   let techB = null;
   let reticleL = null;
@@ -277,11 +363,10 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
   let shardsGrp = null;
   let lasersGrp = null;
   let glbRoot = null;
-  let portalMain = null;
   const SUIT_NAMES = ["Suit_Spade", "Suit_Heart", "Suit_Diamond", "Suit_Club"];
   const SUIT_SPIN_DIR = { Suit_Spade: 1, Suit_Heart: -1, Suit_Diamond: -1, Suit_Club: 1 };
 
-  /* ---------- 3D Portal-Opening Intro State (runs on every /dashboard visit) ---------- */
+  /* ---------- 3D Portal-Opening Intro State (/dashboard only) ---------- */
   const isDashIntro = document.body.dataset.page === "dashboard" && !reduceMotion;
   const INTRO_DURATION = 2.15;
   let introActive = isDashIntro;
@@ -319,18 +404,36 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
     if (lasersGrp) lasersGrp.scale.setScalar(1);
     if (shardsGrp) shardsGrp.scale.setScalar(1);
     beamGlowMat.uniforms.uIntro.value = 1.0;
+    floorMat.uniforms.uIntro.value = 1.0;
     camera.position.z = 10.6;
   }
 
   if (isDashIntro) {
     beamGlowMat.uniforms.uIntro.value = 0;
+    floorMat.uniforms.uIntro.value = 0;
     document.body.classList.add("intro-playing");
     skipHintEl = document.createElement("div");
     skipHintEl.className = "intro-skip-hint";
     skipHintEl.textContent = "CLICK OR PRESS ENTER TO SKIP";
     document.body.appendChild(skipHintEl);
-    // Safety fallback in case GLB loads slowly
     setTimeout(() => { if (!introStarted) finishIntro(); }, 3500);
+  }
+
+  function upgradeToClearcoat(orig, opts) {
+    const pm = new THREE.MeshPhysicalMaterial({
+      name: orig.name,
+      color: orig.color ? orig.color.clone() : new THREE.Color(0xffffff),
+      metalness: opts.metalness != null ? opts.metalness : (orig.metalness != null ? orig.metalness : 0.92),
+      roughness: opts.roughness != null ? opts.roughness : (orig.roughness != null ? orig.roughness : 0.18),
+      emissive: orig.emissive ? orig.emissive.clone() : new THREE.Color(0x000000),
+      emissiveIntensity: opts.emissiveIntensity != null ? opts.emissiveIntensity : (orig.emissiveIntensity || 0),
+      clearcoat: opts.clearcoat != null ? opts.clearcoat : 1.0,
+      clearcoatRoughness: opts.clearcoatRoughness != null ? opts.clearcoatRoughness : 0.038,
+      ior: 1.56,
+      reflectivity: 1.0,
+      envMapIntensity: opts.envMapIntensity != null ? opts.envMapIntensity : 2.1,
+    });
+    return pm;
   }
 
   const loader = new GLTFLoader();
@@ -338,48 +441,51 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
     GLB_URL,
     (gltf) => {
       glbRoot = gltf.scene;
-      // Blender exports Z-up -> Y-up by rotating -90° around X, which leaves the
-      // front XY scene lying flat facing straight UP (+Y). Rotating +90° around X
-      // restores exact (right=X, up=Y, toward-camera=Z) facing straight at the screen!
+      // Convert Blender Z-up export (+Y facing) back to screen-facing (+Z)
       glbRoot.rotation.x = Math.PI / 2;
       stage.add(glbRoot);
 
-      // Polish materials for real-time WebGL look (additive vortex/lasers, crisp metallic suits)
+      // Upgrade hard-surface suit, bezel, rim & rivet materials to glossy clearcoat PBR
       glbRoot.traverse((obj) => {
-        if (obj.isMesh && obj.material) {
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          mats.forEach((m) => {
-            if (m.name && m.name.includes("Vortex")) {
-              m.transparent = true;
-              m.opacity = 0.72;
-              m.depthWrite = false;
-              m.blending = THREE.AdditiveBlending;
-              m.emissiveIntensity = 0.72;
-            } else if (m.name && m.name.includes("Laser_Glow")) {
-              m.transparent = true;
-              m.opacity = 0.18;
-              m.depthWrite = false;
-              m.blending = THREE.AdditiveBlending;
-              m.emissiveIntensity = 0.68;
-            } else if (m.name && m.name.includes("Laser_Core")) {
-              m.transparent = true;
-              m.opacity = 0.62;
-              m.emissiveIntensity = 0.95;
-            } else if (m.name && m.name.includes("Portal_")) {
-              m.emissiveIntensity = m.name.includes("Core") ? 0.95 : 0.68;
-            } else if (m.name && m.name.includes("Mat_Suit_")) {
-              m.envMapIntensity = 1.65;
-              m.emissiveIntensity = 1.1;
-            } else if (m.name && m.name.includes("Mat_Rim_")) {
-              m.envMapIntensity = 1.75;
-            } else if (m.name && m.name.includes("Seam")) {
-              m.emissiveIntensity = 1.25;
-            }
-          });
+        if (!obj.isMesh || !obj.material) return;
+        const m = obj.material;
+        const name = m.name || "";
+        if (name.includes("Vortex")) {
+          m.transparent = true;
+          m.opacity = 0.72;
+          m.depthWrite = false;
+          m.blending = THREE.AdditiveBlending;
+          m.emissiveIntensity = 0.72;
+        } else if (name.includes("Laser_Glow")) {
+          m.transparent = true;
+          m.opacity = 0.16;
+          m.depthWrite = false;
+          m.blending = THREE.AdditiveBlending;
+          m.emissiveIntensity = 0.62;
+        } else if (name.includes("Laser_Core")) {
+          m.transparent = true;
+          m.opacity = 0.58;
+          m.emissiveIntensity = 0.88;
+        } else if (name.includes("Portal_")) {
+          m.emissiveIntensity = name.includes("Core") ? 0.92 : 0.64;
+        } else if (name.includes("Mat_Suit_Black")) {
+          obj.material = upgradeToClearcoat(m, { metalness: 0.99, roughness: 0.14, clearcoat: 1.0, clearcoatRoughness: 0.058, emissiveIntensity: 0.28, envMapIntensity: 3.1 });
+        } else if (name.includes("Mat_Suit_Red")) {
+          obj.material = upgradeToClearcoat(m, { metalness: 0.96, roughness: 0.15, clearcoat: 1.0, clearcoatRoughness: 0.058, emissiveIntensity: 0.42, envMapIntensity: 3.0 });
+        } else if (name.includes("Mat_Rim_")) {
+          obj.material = upgradeToClearcoat(m, { metalness: 1.0, roughness: 0.11, clearcoat: 1.0, clearcoatRoughness: 0.042, envMapIntensity: 3.2 });
+        } else if (name.includes("Mat_Bolt_")) {
+          obj.material = upgradeToClearcoat(m, { metalness: 0.99, roughness: 0.09, clearcoat: 1.0, clearcoatRoughness: 0.02, envMapIntensity: 2.5 });
+        } else if (name.includes("Mat_Groove_")) {
+          obj.material = upgradeToClearcoat(m, { metalness: 0.88, roughness: 0.34, clearcoat: 0.45, clearcoatRoughness: 0.12, envMapIntensity: 1.2 });
+        } else if (name.includes("Mat_Shard_")) {
+          obj.material = upgradeToClearcoat(m, { metalness: 0.88, roughness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.08, envMapIntensity: 1.6 });
+        } else if (name.includes("Seam")) {
+          m.emissiveIntensity = 1.15;
         }
       });
 
-      // Grab named animation pivots exported by Blender
+      // Named pivots exported by Blender
       vortexMesh = glbRoot.getObjectByName("Vortex_Swirl");
       portalMain = glbRoot.getObjectByName("Portal_Ring_Main");
       techA = glbRoot.getObjectByName("Portal_Ring_TechA");
@@ -388,10 +494,10 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
       reticleR = glbRoot.getObjectByName("Reticle_Right");
       shardsGrp = glbRoot.getObjectByName("Shards_Group");
       lasersGrp = glbRoot.getObjectByName("Lasers_Group");
+
       if (isDashIntro) {
         introStarted = true;
         introElapsed = 0;
-        // Start closed inside dark void for crisp frame-1 reveal
         if (vortexMesh) vortexMesh.scale.setScalar(0.001);
         if (portalMain) portalMain.scale.setScalar(0.001);
         if (techA) techA.scale.setScalar(0.001);
@@ -411,7 +517,6 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
           fragmentShader: `precision highp float; varying vec2 vUv; void main(){ float r = length(vUv * 2.0 - 1.0); float a = 1.0 - smoothstep(0.18, 0.72, r); gl_FragColor = vec4(0.01, 0.001, 0.002, a); }`,
         });
         const core = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), coreMat);
-        // vortexMesh is at glb (0, -0.55, -0.20) -> stage (0, +0.20, -0.55)
         core.position.set(vortexMesh.position.x, -vortexMesh.position.z, vortexMesh.position.y + 0.05);
         core.renderOrder = 2;
         stage.add(core);
@@ -425,15 +530,11 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
           if (child.isMesh) {
             child.userData.suitIdx = idx;
             rayTargets.push(child);
-            const ms = Array.isArray(child.material) ? child.material : [child.material];
-            ms.forEach((m) => {
-              if (m.name && m.name.includes("Mat_Suit_")) {
-                // Clone per suit so hover/flash glow stays strictly on that suit
-                const cloned = m.clone();
-                child.material = cloned;
-                baseMats.push({ mat: cloned, baseEm: cloned.emissiveIntensity || 1.8 });
-              }
-            });
+            if (child.material && child.material.name && child.material.name.includes("Mat_Suit_")) {
+              const cloned = child.material.clone();
+              child.material = cloned;
+              baseMats.push({ mat: cloned, baseEm: cloned.emissiveIntensity || 0.5 });
+            }
           }
         });
         suitObjects.push({
@@ -444,16 +545,12 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
           baseRot: node.rotation.clone(),
           baseScale: node.scale.clone(),
           spinDir: SUIT_SPIN_DIR[name] || 1,
-          spinAngle: 0,
-          spinVel: 0,
           hover: 0,
           target: 0,
           flash: 0,
           mats: baseMats,
         });
       });
-
-      /* GLB loaded cleanly */
     },
     undefined,
     (err) => {
@@ -461,15 +558,18 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
     }
   );
 
-  /* ---------- Responsive viewport fit ---------- */
+  /* ---------- 8. Responsive Sizing for Scene + Render Targets ---------- */
   let halfW = 5;
   let halfH = 3;
   function resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    pMat.uniforms.uDpr.value = renderer.getPixelRatio();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(dpr);
+    pMat.uniforms.uDpr.value = dpr;
     renderer.setSize(w, h, false);
+    reflRT.setSize(Math.max(1, Math.floor(w * reflScale)), Math.max(1, Math.floor(h * reflScale)));
+
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     beamGlowMat.uniforms.uAspect.value = camera.aspect;
@@ -477,11 +577,12 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
     halfW = halfH * camera.aspect;
     const fit = Math.max(0.68, Math.min(1.18, Math.min(halfW / 4.2, halfH / 2.75)));
     stage.scale.setScalar(fit);
+    floorMesh.position.y = FLOOR_Y * fit;
   }
   window.addEventListener("resize", resize);
   resize();
 
-  /* ---------- Pointer + click raycasting ---------- */
+  /* ---------- 9. Pointer, Click & Keyboard Interactivity ---------- */
   const pointer = new THREE.Vector2(0, 0);
   const smoothPtr = new THREE.Vector2(0, 0);
   let pointerActive = false;
@@ -497,12 +598,8 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
     },
     { passive: true }
   );
-  window.addEventListener("pointerleave", () => {
-    pointerActive = false;
-  });
-  window.addEventListener("blur", () => {
-    pointerActive = false;
-  });
+  window.addEventListener("pointerleave", () => { pointerActive = false; });
+  window.addEventListener("blur", () => { pointerActive = false; });
 
   window.addEventListener(
     "pointerdown",
@@ -541,7 +638,37 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
     }
   });
 
-  /* ---------- Animation loop ---------- */
+  /* ---------- 10. Real-Time Planar Reflection Pass ---------- */
+  const reflTargetVec = new THREE.Vector3();
+  const camDir = new THREE.Vector3();
+  function renderPlanarReflection() {
+    const fy = floorMesh.position.y;
+    camera.getWorldDirection(camDir);
+    reflTargetVec.copy(camera.position).add(camDir);
+
+    // Mirror camera position & look target across horizontal plane y = fy
+    reflCam.copy(camera);
+    reflCam.position.y = 2 * fy - camera.position.y;
+    reflTargetVec.y = 2 * fy - reflTargetVec.y;
+    reflCam.up.set(0, 1, 0);
+    reflCam.lookAt(reflTargetVec);
+    reflCam.updateMatrixWorld(true);
+    reflCam.updateProjectionMatrix();
+
+    texMatrix.copy(biasMatrix);
+    texMatrix.multiply(reflCam.projectionMatrix);
+    texMatrix.multiply(reflCam.matrixWorldInverse);
+
+    floorMesh.visible = false;
+    beamGlowMesh.visible = false;
+    renderer.setRenderTarget(reflRT);
+    renderer.clear();
+    renderer.render(scene, reflCam);
+    floorMesh.visible = true;
+    beamGlowMesh.visible = true;
+  }
+
+  /* ---------- 11. Animation & Render Loop ---------- */
   let rafId = 0;
   let running = true;
   let lastT = performance.now();
@@ -554,6 +681,8 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
 
     timeU.value = t;
     beamGlowMat.uniforms.uTime.value = t;
+    floorMat.uniforms.uTime.value = t;
+
     const tx = pointerActive ? pointer.x : 0;
     const ty = pointerActive ? pointer.y : 0;
     smoothPtr.x += (tx - smoothPtr.x) * 0.055;
@@ -565,7 +694,6 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
       (smoothPtr.y * halfH) / stage.scale.y
     );
 
-    // Face straight at screen with only a very subtle cursor parallax
     if (!reduceMotion) {
       stage.rotation.x = BASE_TILT_X - smoothPtr.y * 0.025;
       stage.rotation.y = smoothPtr.x * 0.035;
@@ -579,18 +707,16 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
       const pCam = easeOutCubic(seg(introElapsed, 0.0, 1.35));
       camera.position.z = 13.8 + (10.6 - 13.8) * pCam;
 
-      // Full-screen beams ignite outward quickly
       const pBeam = easeOutCubic(seg(introElapsed, 0.05, 0.85));
       beamGlowMat.uniforms.uIntro.value = pBeam;
+      floorMat.uniforms.uIntro.value = pBeam;
 
-      // Vortex blooms open from pinpoint void with rapid spin-down
       const pVort = easeOutBack(seg(introElapsed, 0.08, 0.82));
       if (vortexMesh) {
         vortexMesh.scale.setScalar(Math.max(0.001, pVort));
         vortexMesh.rotation.y = t * 0.14 + (1 - easeOutQuint(seg(introElapsed, 0.08, 1.1))) * 3.8;
       }
 
-      // Concentric HUD rings & dual sub-reticles snap open sequentially
       const pMain = easeOutBack(seg(introElapsed, 0.18, 0.88));
       const pTechA = easeOutBack(seg(introElapsed, 0.28, 0.98));
       const pTechB = easeOutBack(seg(introElapsed, 0.36, 1.08));
@@ -611,28 +737,25 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
       if (lasersGrp) lasersGrp.scale.setScalar(Math.max(0.001, pLas));
       if (shardsGrp) shardsGrp.scale.setScalar(Math.max(0.001, pShards));
 
-      // Intense opening rim flare tapering gently into calm resting glow
       const flare = 1.0 - easeOutCubic(seg(introElapsed, 0.1, 1.4));
-      rimRed.intensity = 8.5 + flare * 20.0 + 1.5 * Math.sin(t * 1.8);
+      rimRed.intensity = 8.5 + flare * 18.0 + 1.5 * Math.sin(t * 1.8);
 
       if (introElapsed >= INTRO_DURATION) {
         finishIntro();
       }
     } else if (!reduceMotion) {
-      // Calm ambient motion on portal layers (inside glbRoot, camera-facing spin axis is Y)
       if (vortexMesh) vortexMesh.rotation.y = t * 0.14;
       if (techA) techA.rotation.y = -t * 0.05;
       if (techB) techB.rotation.y = t * 0.035;
       if (reticleL) reticleL.rotation.y = t * 0.14;
       if (reticleR) reticleR.rotation.y = -t * 0.12;
-      if (shardsGrp) {
-        shardsGrp.position.z = -Math.sin(t * 0.45) * 0.05;
-      }
+      if (shardsGrp) shardsGrp.position.z = -Math.sin(t * 0.45) * 0.05;
       rimRed.intensity = 8.5 + 1.5 * Math.sin(t * 1.8);
     }
 
-    // Raycast hover over the 4 sculpted suits (active after intro completes)
+    // Raycast hover over the 4 sculpted suits + track exact reflection glow spot
     for (const s of suitObjects) s.target = 0;
+    hoverGlowTarget = 0;
     if (!portalBurstActive && pointerActive && rayTargets.length) {
       stage.updateMatrixWorld(true);
       raycaster.setFromCamera(pointer, camera);
@@ -640,11 +763,26 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
       if (hits.length) {
         const idx = hits[0].object.userData.suitIdx;
         const hit = suitObjects.find((x) => x.idx === idx);
-        if (hit) hit.target = 1;
+        if (hit) {
+          hit.target = 1;
+          hoverGlowTarget = 1;
+          hoverLightTargetPos.copy(hits[0].point);
+          hoverLightTargetPos.z += 1.65;
+          // Cool white-silver sheen for Spade/Club, warm ruby-peach for Heart/Diamond
+          const isRed = hit.name === "Suit_Heart" || hit.name === "Suit_Diamond";
+          hoverColorTarget.setHex(isRed ? 0xffcfc2 : 0xeef4ff);
+        }
       }
     }
 
-    // Suits emerge dramatically out of the portal during intro, then sit poised facing screen
+    // Smoothly glide & fade the hella-soft diffused reflection sheen across the hovered symbol
+    hoverGlowLevel += (hoverGlowTarget - hoverGlowLevel) * 0.1;
+    if (hoverGlowTarget > 0.5) {
+      hoverLight.position.lerp(hoverLightTargetPos, 0.2);
+      hoverLight.color.lerp(hoverColorTarget, 0.18);
+    }
+    hoverLight.intensity = hoverGlowLevel * 2.2;
+
     for (const s of suitObjects) {
       s.hover += (s.target - s.hover) * 0.12;
       s.flash *= Math.pow(0.06, dt);
@@ -657,27 +795,23 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
         const ePos = easeOutQuint(raw);
         const ePop = easeOutBack(raw);
 
-        // Fire spark burst as each 3D suit clears the portal rim
         if (raw > 0.22 && !suitBursted[s.idx]) {
           suitBursted[s.idx] = true;
           spawnBurst(s.basePos.x * 0.35, -s.basePos.z * 0.35 + 0.1, 0.2, 18);
         }
 
-        // Start deep inside portal hole glb(0, -1.9, -0.20) -> fly out to exact station
-        const sx = 0 + (s.basePos.x - 0) * ePos;
-        const sy = -1.9 + (s.basePos.y - (-1.9)) * ePos;
-        const sz = -0.2 + (s.basePos.z - (-0.2)) * ePos;
-        s.node.position.set(sx, sy, sz);
-
-        // Sleek one-shot hero spin settling straight facing the camera
+        s.node.position.set(
+          s.basePos.x * ePos,
+          -1.9 + (s.basePos.y + 1.9) * ePos,
+          -0.2 + (s.basePos.z + 0.2) * ePos
+        );
         const spin = (1 - easeOutQuint(raw)) * Math.PI * (s.idx % 2 === 0 ? 1 : -1);
         s.node.rotation.set(s.baseRot.x, s.baseRot.y, s.baseRot.z + spin);
-
         const sc = Math.max(0.001, ePop);
         s.node.scale.set(s.baseScale.x * sc, s.baseScale.y * sc, s.baseScale.z * sc);
 
         for (const m of s.mats) {
-          m.mat.emissiveIntensity = m.baseEm + (1 - raw) * 2.2;
+          m.mat.emissiveIntensity = m.baseEm + (1 - raw) * 2.0;
         }
       } else {
         const bob = reduceMotion ? 0 : Math.sin(t * 0.9 + s.idx * 1.5) * 0.035;
@@ -695,7 +829,7 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
         s.node.scale.set(s.baseScale.x * sc, s.baseScale.y * sc, s.baseScale.z * sc);
 
         for (const m of s.mats) {
-          m.mat.emissiveIntensity = m.baseEm + s.hover * 0.9 + s.flash * 1.6;
+          m.mat.emissiveIntensity = m.baseEm + s.hover * 0.85 + s.flash * 1.5;
         }
       }
     }
@@ -717,6 +851,11 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
     }
     if (dirty) bGeo.attributes.position.needsUpdate = true;
 
+    // 1. Render real-time planar floor reflection pass
+    renderPlanarReflection();
+
+    // 2. Render crisp main scene directly to screen (native MSAA antialiasing)
+    renderer.setRenderTarget(null);
     renderer.render(scene, camera);
   }
 

@@ -341,7 +341,7 @@ function drawTvaLogo(ctx, x, y, width, height, color, glowColor) {
   ctx.font = `800 ${Math.round(height * 0.56)}px ${FONT_DISPLAY}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('TVA', width / 2, height / 2 + height * 0.03);
+  ctx.fillText('BP', width / 2, height / 2 + height * 0.03);
 
   ctx.restore();
 }
@@ -477,10 +477,10 @@ function drawHeaderStrip(ctx, w, theme, state, modeTitle) {
   // Right status pill measured first so left title never overlaps it
   const hasCritical = state.branches.some((b) => !b.pruning && b.amplitude >= state.redline) || state.loomLoad > 100;
   const statusText = hasCritical
-    ? (compact ? 'CRITICAL' : 'NEXUS CRITICAL')
+    ? (compact ? 'HIGH' : 'HIGH ACTIVITY')
     : state.branches.some((b) => !b.pruning)
-      ? (compact ? 'VARIANCE' : 'VARIANCE DETECTED')
-      : (compact ? 'NOMINAL' : 'TIMELINE NOMINAL');
+      ? (compact ? 'LIVE' : 'LIVE UPDATES')
+      : (compact ? 'WAITING' : 'AWAITING TEAMS');
   const statusColor = hasCritical ? theme.redlineColor : theme.primaryBright;
 
   ctx.font = `700 ${Math.max(8, fontSize - 1)}px ${FONT_MONO}`;
@@ -619,7 +619,7 @@ function renderSacredTimeline(ctx, w, h, theme, state) {
     w,
     theme,
     state,
-    'SACRED TIMELINE // BRANCHING MONITOR'
+    'LIVE STANDINGS // TEAM TRACKER'
   );
   const footerH = Math.max(34, Math.min(48, Math.round(h * 0.095)));
   const plotTop = headerH + 6;
@@ -754,14 +754,14 @@ function drawRedlineBands(ctx, w, upperRedY, lowerRedY, plotTop, plotBottom, the
   ctx.textAlign = 'left';
   ctx.textBaseline = 'bottom';
   ctx.fillText(
-    compact ? `▲ REDLINE +${sigmaLimit}σ` : `▲ REDLINE THRESHOLD (+${sigmaLimit}σ)`,
+    compact ? `▲ UPPER +${sigmaLimit}` : `▲ UPPER RANGE (+${sigmaLimit})`,
     12,
     Math.max(plotTop + labelFont + 2, upperRedY - 13)
   );
 
   ctx.textBaseline = 'top';
   ctx.fillText(
-    compact ? `▼ REDLINE -${sigmaLimit}σ` : `▼ REDLINE THRESHOLD (-${sigmaLimit}σ)`,
+    compact ? `▼ LOWER -${sigmaLimit}` : `▼ LOWER RANGE (-${sigmaLimit})`,
     12,
     Math.min(plotBottom - 28, lowerRedY + 13)
   );
@@ -1141,16 +1141,16 @@ function drawFooterTelemetry(ctx, w, h, footerH, theme, state, activeBranches, m
   const compact = w < 540;
   const cells = compact
     ? [
-        { label: 'INTEGRITY', value: `${integrity.toFixed(1)}%`, alert: integrity < 55 },
-        { label: 'BRANCHES', value: `${activeBranches.length} (${critCount}C)`, alert: critCount > 0 },
-        { label: 'VARIANCE', value: `±${peakSigma}σ`, alert: maxAmp >= state.redline },
-        { label: 'PRUNED', value: `${state.prunedCount}`, alert: false },
+        { label: 'STABILITY', value: `${integrity.toFixed(1)}%`, alert: integrity < 55 },
+        { label: 'TEAMS', value: `${activeBranches.length} (${critCount} HOT)`, alert: critCount > 0 },
+        { label: 'SPREAD', value: `±${peakSigma}`, alert: maxAmp >= state.redline },
+        { label: 'UPDATES', value: `${state.prunedCount}`, alert: false },
       ]
     : [
-        { label: 'SACRED INTEGRITY', value: `${integrity.toFixed(1)}%`, alert: integrity < 55 },
-        { label: 'NEXUS BRANCHES', value: `${activeBranches.length} ACTIVE (${critCount} CRIT)`, alert: critCount > 0 },
-        { label: 'PEAK VARIANCE', value: `±${peakSigma}σ`, alert: maxAmp >= state.redline },
-        { label: 'RESET CHARGES', value: `${state.prunedCount} DETONATED`, alert: false },
+        { label: 'LEAD STABILITY', value: `${integrity.toFixed(1)}%`, alert: integrity < 55 },
+        { label: 'ACTIVE TEAMS', value: `${activeBranches.length} LIVE (${critCount} HOT)`, alert: critCount > 0 },
+        { label: 'PEAK SPREAD', value: `±${peakSigma}`, alert: maxAmp >= state.redline },
+        { label: 'SCORE UPDATES', value: `${state.prunedCount} APPLIED`, alert: false },
       ];
 
   const cellW = w / cells.length;

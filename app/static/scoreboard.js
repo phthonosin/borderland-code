@@ -25,8 +25,8 @@
     return 7;
   }
 
-  // Map live ranking rows onto the Temporal Monitor's Sacred Timeline:
-  // each tracked team becomes a branch, amplitude scales with points, #1 is selected.
+  // Map live ranking rows onto the standings monitor:
+  // each tracked team becomes a lane, amplitude scales with points, #1 is selected.
   function syncMonitor(rows) {
     const all = Array.isArray(rows) ? rows : [];
     const limit = monitorLimit();

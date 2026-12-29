@@ -12,7 +12,7 @@
 <body data-page="{% block page %}{% endblock %}" data-card-id="{% block card_id %}{% endblock %}">
   {% include "_symbols.html" %}
   <div class="fx" aria-hidden="true">
-    <canvas id="fx3d" class="fx-3d" data-glb="{{ url_for('static', filename='models/borderland_scene.glb') }}?v=2"></canvas>
+    <canvas id="fx3d" class="fx-3d" data-glb="{{ url_for('static', filename='models/borderland_scene.glb') }}?v=7"></canvas>
   </div>
 
   <header class="topbar">
@@ -40,7 +40,7 @@
   </main>
 
   <script src="{{ url_for('static', filename='app.js') }}?v=2" defer></script>
-  <script type="module" src="{{ url_for('static', filename='fx3d_glb.js') }}?v=5"></script>
+  <script type="module" src="{{ url_for('static', filename='fx3d_glb.js') }}?v=10"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

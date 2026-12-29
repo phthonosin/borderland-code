@@ -100,54 +100,40 @@
     <h2>Level access codes</h2>
   </div>
   <p class="panel-sub">Blank code = auto-generate &middot; release minute schedules it &middot; Hide removes the level &middot; Reset clears code and unlocks.</p>
-  <div class="code-picker">
-    <label for="level-select">Select level</label>
-    <select id="level-select">
-      {% for c in level_codes %}
-      <option value="{{ c.id }}">{{ c.id }} &middot; {{ c.title }}</option>
-      {% endfor %}
-    </select>
+  <div class="codes-scroll">
+  <div class="codes-grid">
+    {% for c in level_codes %}
+    <article class="level-card" data-level="{{ c.id }}">
+      <div class="level-card-head">
+        <div class="level-cell"><strong>{{ c.id }}</strong> <span>{{ c.title }}</span></div>
+        <div class="state-cell">
+          {% if c.state == 'scheduled' %}<span class="pill">scheduled</span>
+          {% elif c.state == 'released' %}<span class="pill">released</span>
+          {% elif c.state == 'hidden' %}<span class="pill muted-pill">hidden</span>
+          {% else %}<span class="muted small">open</span>{% endif %}
+        </div>
+      </div>
+      <form method="post" action="{{ url_for('admin.level_code_release', card_id=c.id) }}" id="code-form-{{ c.id }}" class="level-card-form">
+        <div class="level-fields">
+          <label>Code
+            <input type="text" name="code" value="{{ c.code }}" placeholder="code (auto)" autocomplete="off" aria-label="Code for {{ c.id }}">
+          </label>
+          <label>Release min
+            <input type="number" name="release_min" value="{{ '%g'|format(c.release_min) if c.release_min is not none else '' }}" placeholder="{{ '%g'|format(c.release_min) if c.release_min is not none else 'now' }}" min="0" max="180" step="1" aria-label="Release minute for {{ c.id }}">
+          </label>
+        </div>
+        <div class="row-actions level-actions">
+          <button class="btn small primary btn-glow" type="submit">Release</button>
+          {% if c.code %}
+          <button class="btn small" type="submit" formaction="{{ url_for('admin.level_code_edit', card_id=c.id) }}">Edit</button>
+          {% endif %}
+          <button class="btn small" type="submit" formaction="{{ url_for('admin.level_code_hide', card_id=c.id) }}">Hide</button>
+          <button class="btn small danger" type="submit" formaction="{{ url_for('admin.level_code_reset', card_id=c.id) }}">Reset</button>
+        </div>
+      </form>
+    </article>
+    {% endfor %}
   </div>
-  <div class="table-scroll">
-    <table class="codes-table">
-      <colgroup>
-        <col class="col-level">
-        <col class="col-state">
-        <col class="col-code">
-        <col class="col-min">
-        <col class="col-actions">
-      </colgroup>
-      <thead><tr><th>Level</th><th>State</th><th>Code</th><th>Release min</th><th>Actions</th></tr></thead>
-      <tbody>
-        {% for c in level_codes %}
-        <tr data-level="{{ c.id }}"{% if not loop.first %} hidden{% endif %}>
-          <td class="level-cell"><strong>{{ c.id }}</strong> {{ c.title }}</td>
-          <td class="state-cell">
-            {% if c.state == 'scheduled' %}<span class="pill">scheduled</span>
-            {% elif c.state == 'released' %}<span class="pill">released</span>
-            {% elif c.state == 'hidden' %}<span class="pill muted-pill">hidden</span>
-            {% else %}<span class="muted small">open</span>{% endif %}
-          </td>
-          <td class="input-cell">
-            <input type="text" name="code" value="{{ c.code }}" placeholder="code (auto)" autocomplete="off" aria-label="Code for {{ c.id }}" form="code-form-{{ c.id }}">
-          </td>
-          <td class="input-cell">
-            <input type="number" name="release_min" value="{{ '%g'|format(c.release_min) if c.release_min is not none else '' }}" placeholder="{{ '%g'|format(c.release_min) if c.release_min is not none else 'now' }}" min="0" max="180" step="1" aria-label="Release minute for {{ c.id }}" form="code-form-{{ c.id }}">
-          </td>
-          <td>
-            <form method="post" action="{{ url_for('admin.level_code_release', card_id=c.id) }}" id="code-form-{{ c.id }}" class="row-actions">
-              <button class="btn small primary btn-glow" type="submit">Release</button>
-              {% if c.code %}
-              <button class="btn small" type="submit" formaction="{{ url_for('admin.level_code_edit', card_id=c.id) }}">Edit</button>
-              {% endif %}
-              <button class="btn small" type="submit" formaction="{{ url_for('admin.level_code_hide', card_id=c.id) }}">Hide</button>
-              <button class="btn small danger" type="submit" formaction="{{ url_for('admin.level_code_reset', card_id=c.id) }}">Reset</button>
-            </form>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
   </div>
 </section>
 
@@ -287,30 +273,6 @@
   if (filter) filter.addEventListener("input", apply);
   if (sort) sort.addEventListener("change", apply);
   apply();
-})();
-
-(function () {
-  var picker = document.getElementById("level-select");
-  var rows = document.querySelectorAll(".codes-table tbody tr[data-level]");
-  if (!picker || !rows.length) return;
-  var KEY = "bp.admin.codes.level";
-  function hasLevel(id) {
-    for (var i = 0; i < rows.length; i++) if (rows[i].dataset.level === id) return true;
-    return false;
-  }
-  function show(id) {
-    if (!hasLevel(id)) id = rows[0].dataset.level;
-    rows.forEach(function (r) { r.hidden = r.dataset.level !== id; });
-    picker.value = id;
-    picker.dispatchEvent(new Event("sync"));
-  }
-  var stored = null;
-  try { stored = window.localStorage.getItem(KEY); } catch (e) {}
-  show(stored || picker.value || rows[0].dataset.level);
-  picker.addEventListener("change", function () {
-    show(picker.value);
-    try { window.localStorage.setItem(KEY, picker.value); } catch (e) {}
-  });
 })();
 </script>
 {% endblock %}
