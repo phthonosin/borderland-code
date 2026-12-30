@@ -219,75 +219,249 @@ def circle_contour(cx, cy, r, n=28):
 
 
 def club_contours():
-    top = circle_contour(12, 7.1, 4.35, 30)
-    left = circle_contour(6.2, 13.7, 4.1, 30)
-    right = circle_contour(17.8, 13.7, 4.1, 30)
-    s0 = svg_pt(12, 12.6)
+    top = circle_contour(12, 7.1, 4.55, 36)
+    left = circle_contour(6.8, 13.4, 4.35, 36)
+    right = circle_contour(17.2, 13.4, 4.35, 36)
+    hub = circle_contour(12, 12.2, 3.1, 24)
+    s0 = svg_pt(12, 11.2)
     stem = [s0]
-    stem += sample_cubic(s0, svg_pt(11.4, 16.7), svg_pt(9.3, 19.7), svg_pt(5.9, 21.7), 10)
-    stem.append(svg_pt(18.1, 21.7))
-    stem += sample_cubic(svg_pt(18.1, 21.7), svg_pt(14.7, 19.7), svg_pt(12.6, 16.7), s0, 10)
+    stem += sample_cubic(s0, svg_pt(11.3, 16.0), svg_pt(9.3, 19.6), svg_pt(6.4, 21.7), 10)
+    stem.append(svg_pt(17.6, 21.7))
+    stem += sample_cubic(svg_pt(17.6, 21.7), svg_pt(14.7, 19.6), svg_pt(12.7, 16.0), s0, 10)
     stem.pop()
-    return [top, left, right, stem]
+    return [top, left, right, hub, stem]
 
 
-def create_curve_extrude(name, contours, depth, bevel_depth, bevel_res, mat, scale_xy=1.0, z_offset=0.0):
-    cdata = bpy.data.curves.new(name + "_curve", type="CURVE")
-    cdata.dimensions = "2D"
-    cdata.fill_mode = "BOTH"
-    cdata.extrude = depth
-    cdata.bevel_depth = bevel_depth
-    cdata.bevel_resolution = bevel_res
-    cdata.resolution_u = 12
+def make_clean_prism(name, pts_2d, half_depth, scale_xy, coll):
+    """Create a clean, closed, outward-normal manifold solid prism from one 2D contour."""
+    # Ensure counter-clockwise winding in XY so top normal points +Z
+    area = 0.0
+    n = len(pts_2d)
+    for i in range(n):
+        x0, y0 = pts_2d[i]
+        x1, y1 = pts_2d[(i + 1) % n]
+        area += x0 * y1 - x1 * y0
+    if area < 0:
+        pts_2d = list(reversed(pts_2d))
 
-    for contour in contours:
-        sp = cdata.splines.new("POLY")
-        sp.points.add(len(contour) - 1)
-        for i, (x, y) in enumerate(contour):
-            sp.points[i].co = (x * scale_xy, y * scale_xy, 0.0, 1.0)
-        sp.use_cyclic_u = True
-
-    cobj = bpy.data.objects.new(name + "_tmp", cdata)
-    bpy.context.collection.objects.link(cobj)
-
-    bpy.ops.object.select_all(action="DESELECT")
-    cobj.select_set(True)
-    bpy.context.view_layer.objects.active = cobj
-    bpy.ops.object.convert(target="MESH")
-    obj = bpy.context.active_object
-    obj.name = name
-    obj.location.z = z_offset
-    obj.data.materials.append(mat)
-    # Smooth shading for clean metallic bevel highlights
-    for poly in obj.data.polygons:
-        poly.use_smooth = True
-    assign_planar_uv(obj, scale=2.2)
+    bm = bmesh.new()
+    bot = [bm.verts.new((x * scale_xy, y * scale_xy, -half_depth)) for (x, y) in pts_2d]
+    top = [bm.verts.new((x * scale_xy, y * scale_xy, half_depth)) for (x, y) in pts_2d]
+    bm.faces.new(list(reversed(bot)))
+    bm.faces.new(top)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new([bot[i], bot[j], top[j], top[i]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    mesh = bpy.data.meshes.new(name + "_mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    coll.objects.link(obj)
     return obj
 
 
+def apply_sharp_bevel(obj, bevel_width, segments=3):
+    """Add crisp CNC hard-surface edge bevel with flat caps & smooth bevel bands."""
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+    bev = obj.modifiers.new("Bevel", "BEVEL")
+    bev.width = bevel_width
+    bev.segments = segments
+    bev.limit_method = "ANGLE"
+    bev.angle_limit = math.radians(32)
+    bev.use_clamp_overlap = True
+    bpy.ops.object.modifier_apply(modifier=bev.name)
+
+    # Keep large front/back caps crisp & flat; smooth curved bevels & sides cleanly
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    for f in bm.faces:
+        # Flat front/back caps (|normal.z| close to 1) stay laser-flat for pure mirror reflections
+        f.smooth = abs(f.normal.z) < 0.94
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def create_solid_suit_layer(name, contours, half_depth, bevel_width, bevel_segs, mat, coll, scale_xy=1.0):
+    """Build ONE watertight, zero-overlap, unioned solid mesh from 1+ contours."""
+    parts = [
+        make_clean_prism(f"{name}_p{i}", c, half_depth, scale_xy, coll)
+        for i, c in enumerate(contours)
+    ]
+    base = parts[0]
+    base.name = name
+    # Assign material BEFORE boolean so modifier preserves slot, and re-enforce after!
+    base.data.materials.clear()
+    base.data.materials.append(mat)
+    for extra in parts[1:]:
+        extra.data.materials.clear()
+        extra.data.materials.append(mat)
+        # Slightly nudge extra Z only during boolean if exact coplanar hits edge case
+        extra.scale.z = 1.0005
+        bpy.ops.object.select_all(action="DESELECT")
+        base.select_set(True)
+        bpy.context.view_layer.objects.active = base
+        mod = base.modifiers.new("Union", "BOOLEAN")
+        mod.operation = "UNION"
+        mod.solver = "EXACT"
+        mod.object = extra
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        bpy.data.objects.remove(extra, do_unlink=True)
+
+    # Flatten Z back exactly to ±half_depth and clean slivers before beveling
+    bm = bmesh.new()
+    bm.from_mesh(base.data)
+    for v in bm.verts:
+        if abs(abs(v.co.z) - half_depth * 1.0005) < 0.002:
+            v.co.z = math.copysign(half_depth, v.co.z)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.002)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(base.data)
+    bm.free()
+
+    apply_sharp_bevel(base, bevel_width, segments=bevel_segs)
+
+    # Guarantee material slot 0 points cleanly to `mat` on EVERY polygon
+    base.data.materials.clear()
+    base.data.materials.append(mat)
+    for p in base.data.polygons:
+        p.material_index = 0
+    assign_planar_uv(base, scale=2.2)
+    return base
+
+
+def make_sdf_bordered_suit_material(name, contours, body_rgb, rim_rgb, glow_rgb, metallic=0.94, roughness=0.16, emission_strength=2.8, uv_scale=2.6, res=1024):
+    """Bake exact Euclidean SDF border textures (albedo + emissive) for ONE suit silhouette.
+
+    Guarantees a razor-crisp, mathematically uniform metallic outer rim + glowing
+    crimson border seam around EVERY curve, sharp tip, and stem foot — with ZERO
+    overlapping slabs and ZERO inset miter spikes!
+    """
+    import numpy as np
+    from PIL import Image, ImageDraw
+    from scipy.ndimage import distance_transform_edt, gaussian_filter
+
+    # Rasterize clean filled silhouette in the EXACT same planar UV space as assign_planar_uv
+    mask_im = Image.new("L", (res, res), 0)
+    draw = ImageDraw.Draw(mask_im)
+    for c in contours:
+        pts = [((x / uv_scale + 0.5) * res, (0.5 - y / uv_scale) * res) for (x, y) in c]
+        draw.polygon(pts, fill=255)
+    mask = np.asarray(mask_im, dtype=np.float32) > 127.5
+    # Distance inward from outer edge (in pixels)
+    dist_in = distance_transform_edt(mask).astype(np.float32)
+
+    # Crisp uniform border dimensions (pixels at 1024x1024 -> exact physical proportions)
+    rim_px = 30.0     # outer metallic frame width
+    seam_c = 35.0     # glowing border seam centerline
+    seam_hw = 6.5     # razor-sharp glowing seam half-width
+
+    # Smooth anti-aliased masks
+    outer_rim = np.clip((rim_px + 2.0 - dist_in) / 4.0, 0.0, 1.0)
+    seam_dist = np.abs(dist_in - seam_c)
+    seam_core = np.clip((seam_hw - seam_dist) / 3.0, 0.0, 1.0) ** 1.2
+    seam_halo = gaussian_filter(seam_core, sigma=4.5) * 0.7
+
+    # Albedo: metallic rim -> dark groove -> sleek body color
+    body = np.array(body_rgb, dtype=np.float32)[None, None, :]
+    rim = np.array(rim_rgb, dtype=np.float32)[None, None, :]
+    groove = np.array([0.025, 0.02, 0.025], dtype=np.float32)[None, None, :]
+    albedo = body * (1.0 - outer_rim[:, :, None]) + rim * outer_rim[:, :, None]
+    groove_band = np.clip(((seam_hw + 5.0) - seam_dist) / 4.0, 0.0, 1.0)
+    albedo = albedo * (1.0 - groove_band[:, :, None] * 0.72) + groove * (groove_band[:, :, None] * 0.72)
+
+    # Emissive: blazing crisp crimson border seam
+    glow = np.array(glow_rgb, dtype=np.float32)[None, None, :]
+    hot = np.array([1.0, 0.42, 0.36], dtype=np.float32)[None, None, :]
+    em = glow * (seam_halo[:, :, None] + seam_core[:, :, None] * 0.95)
+    em += hot * (seam_core[:, :, None] ** 2.2) * 0.55
+
+    # Subtle height-based normal groove along the glowing border inlay
+    h_map = np.clip(1.0 - groove_band * 0.7, 0.0, 1.0)
+    gy, gx = np.gradient(h_map * 3.5)
+    nx, ny, nz = -gx, gy, np.ones_like(h_map)
+    inv_l = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
+    nrm = np.stack([nx * inv_l * 0.5 + 0.5, ny * inv_l * 0.5 + 0.5, nz * inv_l * 0.5 + 0.5], axis=2)
+
+    os.makedirs(TEX_DIR, exist_ok=True)
+    p_alb = os.path.join(TEX_DIR, f"{name}_albedo.png")
+    p_em = os.path.join(TEX_DIR, f"{name}_emissive.png")
+    p_nrm = os.path.join(TEX_DIR, f"{name}_normal.png")
+    Image.fromarray(np.clip(albedo * 255, 0, 255).astype(np.uint8), mode="RGB").save(p_alb)
+    Image.fromarray(np.clip(em * 255, 0, 255).astype(np.uint8), mode="RGB").save(p_em)
+    Image.fromarray(np.clip(nrm * 255, 0, 255).astype(np.uint8), mode="RGB").save(p_nrm)
+
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Emission Strength"].default_value = emission_strength
+    if "Coat Weight" in bsdf.inputs:
+        bsdf.inputs["Coat Weight"].default_value = 1.0
+        bsdf.inputs["Coat Roughness"].default_value = 0.04
+        bsdf.inputs["Coat IOR"].default_value = 1.56
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    def _tex(path, cs):
+        node = nt.nodes.new("ShaderNodeTexImage")
+        img = bpy.data.images.load(path, check_existing=False)
+        img.colorspace_settings.name = cs
+        try:
+            img.pack()
+        except Exception:
+            pass
+        node.image = img
+        return node
+
+    nt.links.new(_tex(p_alb, "sRGB").outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(_tex(p_em, "sRGB").outputs["Color"], bsdf.inputs["Emission Color"])
+    nmap = nt.nodes.new("ShaderNodeNormalMap")
+    nmap.inputs["Strength"].default_value = 1.1
+    nt.links.new(_tex(p_nrm, "Non-Color").outputs["Color"], nmap.inputs["Color"])
+    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
 def build_sculpted_suit(name, contours, body_mat, rim_mat, glow_mat, groove_mat, coll, loc, rot_deg, scale=1.0):
-    """Build a CNC hard-surface multi-tiered beveled, clearcoated 3D suit."""
+    """Build ONE single watertight hard-surface clearcoated suit with exact SDF glowing border.
+
+    Zero stacked/overlapping slabs, zero inset spikes, flawless from every 360° angle!
+    """
     parent = bpy.data.objects.new(name, None)
     parent.location = loc
     parent.rotation_euler = Euler([math.radians(a) for a in rot_deg], "XYZ")
     parent.scale = (scale, scale, scale)
     coll.objects.link(parent)
 
-    # 1. Outer heavy chamfered armor chassis
-    outer = create_curve_extrude(f"{name}_Chassis", contours, depth=0.145, bevel_depth=0.052, bevel_res=4, mat=rim_mat, scale_xy=1.0)
-    # 2. Recessed dark machined step bezel for crisp hard-surface panel separation
-    step = create_curve_extrude(f"{name}_Bezel", contours, depth=0.158, bevel_depth=0.024, bevel_res=2, mat=groove_mat, scale_xy=0.925)
-    # 3. Thin glowing crimson inlay seam tucked inside the step groove
-    seam = create_curve_extrude(f"{name}_Seam", contours, depth=0.168, bevel_depth=0.015, bevel_res=1, mat=glow_mat, scale_xy=0.885)
-    # 4. Raised clearcoated hero armor core plate (catches crisp studio reflections)
-    inner = create_curve_extrude(f"{name}_Core", contours, depth=0.192, bevel_depth=0.028, bevel_res=3, mat=body_mat, scale_xy=0.82)
+    uv_scale = 2.6
+    is_red = name in ("Suit_Heart", "Suit_Diamond")
+    sdf_mat = make_sdf_bordered_suit_material(
+        name=f"Mat_{name}_Border" if is_red else f"Mat_{name}_Black",
+        contours=contours,
+        body_rgb=(0.56, 0.038, 0.032) if is_red else (0.085, 0.095, 0.125),
+        rim_rgb=(0.86, 0.16, 0.12) if is_red else (0.36, 0.40, 0.48),
+        glow_rgb=(1.0, 0.055, 0.045),
+        metallic=0.92 if is_red else 0.96,
+        roughness=0.16 if is_red else 0.15,
+        emission_strength=3.1,
+        uv_scale=uv_scale,
+    )
 
-    for part in (outer, step, seam, inner):
-        for c in list(part.users_collection):
-            c.objects.unlink(part)
-        coll.objects.link(part)
-        part.parent = parent
-
+    solid = create_solid_suit_layer(
+        f"{name}_Mesh", contours, half_depth=0.175, bevel_width=0.046, bevel_segs=4,
+        mat=sdf_mat, coll=coll, scale_xy=1.0,
+    )
+    assign_planar_uv(solid, scale=uv_scale)
+    solid.parent = parent
     return parent
 
 
@@ -636,6 +810,12 @@ def build_scene():
         scene.render.resolution_y = 800
         scene.render.filepath = os.path.join(RENDERS_DIR, "banner_3d_preview.png")
         scene.view_settings.view_transform = "AgX" if "AgX" in [i.identifier for i in scene.view_settings.bl_rna.properties["view_transform"].enum_items] else "Standard"
+        bpy.ops.render.render(write_still=True)
+        print(f"Rendered {scene.render.filepath}")
+        # Also render a 3/4 angled close-up to verify zero broken faces/normals when rotated
+        cam.location = (3.8, -1.6, 5.2)
+        cam.rotation_euler = (Vector((0, 0, 0.2)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+        scene.render.filepath = os.path.join(RENDERS_DIR, "banner_3d_side.png")
         bpy.ops.render.render(write_still=True)
         print(f"Rendered {scene.render.filepath}")
 

@@ -2,6 +2,7 @@
 {% block title %}{{ card.title }} - Borderland Protocol{% endblock %}
 {% block page %}card{% endblock %}
 {% block card_id %}{{ card.id }}{% endblock %}
+{% block suit %}{{ card.suit }}{% endblock %}
 {% block nav %}
 <a class="nav-link" href="{{ url_for('main.dashboard') }}">&larr; Dashboard</a>
 <span class="nav-team"><span class="status-dot"></span>{{ team.name }}</span>

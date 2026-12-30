@@ -52,7 +52,7 @@ Demo logins: `demo_alpha / alpha123` (fresh), `demo_bravo / bravo123` (210 pts, 
 |---|---|---|
 | 0-15 | Welcome | Rules, team login. Global event clock runs; visa is frozen at 90:00. |
 | 15-90 | Phase 1 - Number cards | 12 number cards open (10-15 min each). Visa ticks only while a team is inside an active level. |
-| 90-150 | Phase 2 - Face cards | Kings open (25-30 min each) if the team cleared 3 number cards of that suit. |
+| 90-150 | Phase 2 - Face cards | Kings open (25-30 min each) if the team cleared any 3 number cards (any suits or ranks). |
 | 150-170 | Phase 3 - The Joker | Top 5 teams (snapshot taken at minute 150) may play. Twist at minute 160. All card timers cut off at minute 170. |
 | 170-180 | Results | Scores locked. |
 
@@ -64,7 +64,7 @@ All times are in "game time" = real time + admin clock offset. Phase windows are
 - Win: **+10V points** and **+2V minutes visa**.
 - Fail (wrong flag, give up, timeout): **-V minutes visa**, **0 points**.
 - A wrong flag submission fails the card immediately. One attempt per card per team. One active card per team at a time.
-- Kings unlock after clearing the 3 number cards of the same suit. `SK` (Fortress) is marked optional.
+- Kings unlock after clearing any 3 number cards (any suits or ranks). `SK` (Fortress) is marked optional.
 - Two clocks: the **global event clock** always runs (phase windows, card deadlines); the **visa clock** starts at 90 minutes and is frozen outside levels. It only ticks down while the team has an active level attempt, then freezes again when the card is won, failed, abandoned or times out. Wins add visa minutes, failures subtract them.
   - `visa_zero_mode = "gentle"` (default): at 0 visa a team can keep playing for points.
   - `visa_zero_mode = "hard"`: at 0 visa the team is out and cannot start cards.
@@ -158,12 +158,14 @@ Tests cover phases/non-overlap, login, level code release/edit/hide/reset, hidde
 
 ## Docker
 
+`docker-compose.yml` deploys the platform plus five challenge apps: Quick Injection (5001), Chain Reaction (5003), Relay (5005), Logic Gate (5007), and Phish or Real (5008). The other challenge apps can still be run locally from `challenges/`.
+
 ```bash
 cp .env.example .env   # edit ADMIN_PASSWORD and SECRET_KEY
-docker compose up --build
+docker compose up --build -d
 ```
 
-Platform: <http://localhost:5000>, apps: ports 5001-5008. The image installs `gcc`, `iputils-ping`, builds artifacts at build time. Data is container-local (no named volume by default); for a persistent local run, mount a host directory at `/app/data` and run `python build_challenges.py` inside the container or use the non-Docker setup. If accessing from other machines, change the `CHALLENGE_URL_*` values in `docker-compose.yml` from `localhost` to the host's address.
+Platform: <http://localhost:5000>, challenge apps: ports 5001, 5003, 5005, 5007, 5008. Published ports bind to `127.0.0.1` by default; set `BIND_ADDR=0.0.0.0` in `.env` for LAN access and update the `CHALLENGE_URL_*` values to the host's address. The image is multi-stage: build tools are left in the build stage, artifacts are built at image build time, and runtime runs as non-root UID 10001 with a read-only root filesystem, all capabilities dropped, `no-new-privileges`, resource limits, and per-service internal-only bridge networks (no outbound internet or cross-container networking). Named volumes keep `/app/data` persistent.
 
 ## Project layout
 

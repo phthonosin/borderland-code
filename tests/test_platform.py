@@ -193,16 +193,18 @@ def test_timeout_resolves_attempt(app):
 
 
 def test_king_unlock_and_admin_gm_resolve(app):
-    make_team(app, "Clubs")
+    make_team(app, "Mixed")
     make_team(app, "Locked")
+    make_team(app, "Partial")
     make_team(app, "Hearts")
     start = start_event(app)
 
     jump_to(app, start, 16)
-    clubs = login_client(app, "Clubs")
-    for cid in ("C3", "C6", "C9"):
-        assert clubs.post(f"/api/card/{cid}/start").status_code == 200
-        r = clubs.post(f"/api/card/{cid}/submit", json={"flag": F.FLAGS[cid]}).get_json()
+    # Any 3 won number cards unlock a King - no suit or rank requirements.
+    mixed = login_client(app, "Mixed")
+    for cid in ("S3", "C3", "D3"):
+        assert mixed.post(f"/api/card/{cid}/start").status_code == 200
+        r = mixed.post(f"/api/card/{cid}/submit", json={"flag": F.FLAGS[cid]}).get_json()
         assert r["result"]["result"] == "won"
 
     hearts = login_client(app, "Hearts")
@@ -211,20 +213,27 @@ def test_king_unlock_and_admin_gm_resolve(app):
         r = hearts.post(f"/api/card/{cid}/submit", json={"flag": F.FLAGS[cid]}).get_json()
         assert r["result"]["result"] == "won"
 
+    partial = login_client(app, "Partial")
+    for cid in ("S3", "S6"):
+        assert partial.post(f"/api/card/{cid}/start").status_code == 200
+        r = partial.post(f"/api/card/{cid}/submit", json={"flag": F.FLAGS[cid]}).get_json()
+        assert r["result"]["result"] == "won"
+
     locked = login_client(app, "Locked")
     jump_to(app, start, 91)
 
-    # King of Clubs locked before 3 clubs number cards.
-    res = locked.post("/api/card/CK/start")
-    assert res.status_code == 400
-    assert "locked" in res.get_json()["error"].lower()
+    # No number cards -> locked. Only 2 number cards -> still locked.
+    for client in (locked, partial):
+        res = client.post("/api/card/SK/start")
+        assert res.status_code == 400
+        assert "any 3 number cards" in res.get_json()["error"].lower()
 
-    # Clubs solved 3 number cards -> King unlocks.
-    res = clubs.post("/api/card/CK/start")
+    # Three 3-valued cards from different suits unlock any King.
+    res = mixed.post("/api/card/CK/start")
     assert res.status_code == 200
-    res = clubs.post("/api/card/CK/submit", json={"flag": F.FLAGS["CK"]})
+    res = mixed.post("/api/card/CK/submit", json={"flag": F.FLAGS["CK"]})
     assert res.get_json()["result"]["result"] == "won"
-    assert res.get_json()["state"]["team"]["points"] == 30 + 60 + 90 + 130
+    assert res.get_json()["state"]["team"]["points"] == 30 + 30 + 30 + 130
 
     # Hearts King is role-play: flag submit rejected, admin resolves.
     res = hearts.post("/api/card/HK/start")
@@ -509,6 +518,55 @@ def test_level_code_release_edit_hide_reset(app):
     assert db.execute("SELECT 1 FROM level_codes WHERE card_id='S3'").fetchone() is None
     assert db.execute("SELECT 1 FROM level_unlocks WHERE card_id='S3'").fetchone() is None
     db.close()
+
+
+def test_code_unlocked_level_opens_during_upcoming_phase(app):
+    make_team(app, "Early")
+    make_team(app, "Late")
+    start = start_event(app)
+    # Still in Welcome (minute 0); Phase 1 (number cards) has not started.
+    early = login_client(app, "Early")
+    late = login_client(app, "Late")
+
+    admin = app.test_client()
+    assert admin.post("/admin/login", data={"password": ADMIN_PASSWORD}).status_code == 302
+    assert admin.post("/admin/codes/S3/release", data={"code": "EARLY-1"}).status_code == 302
+
+    # Without the code, an upcoming card stays closed.
+    card, _ = card_state(late, "S3")
+    assert card["status"] == "code_locked"
+    card, data = card_state(early, "S3")
+    assert card["status"] == "code_locked"
+
+    # Entering the code makes the upcoming card playable right away.
+    res = early.post("/api/card/S3/unlock", json={"code": "early-1"})
+    assert res.status_code == 200
+    assert res.get_json()["result"]["result"] == "unlocked"
+    card, data = card_state(early, "S3")
+    assert card["status"] == "available"
+    assert card["phase_status"] == "upcoming"
+    assert card["code_unlocked"] is True
+    assert "Open challenge app" in early.get("/card/S3").get_data(as_text=True)
+    res = early.post("/api/card/S3/start")
+    assert res.status_code == 200
+    card, data = card_state(early, "S3")
+    assert card["status"] == "active"
+
+    # A card without its code is unaffected and remains gated by the phase.
+    card, _ = card_state(late, "S9")
+    assert card["status"] == "upcoming"
+
+    # Once the phase has ended, even a code-unlocked card is closed.
+    assert admin.post("/admin/codes/C9/release", data={"code": "C9-EARLY"}).status_code == 302
+    jump_to(app, start, 100)  # Phase 2: Phase 1 number cards ended.
+    res = late.post("/api/card/C9/unlock", json={"code": "C9-EARLY"})
+    assert res.status_code == 200
+    card, _ = card_state(late, "C9")
+    assert card["phase_status"] == "ended"
+    assert card["status"] == "closed"
+    res = late.post("/api/card/C9/start")
+    assert res.status_code == 400
+    assert "not open" in res.get_json()["error"].lower()
 
 
 def test_timed_round_code_release_and_entry(app):

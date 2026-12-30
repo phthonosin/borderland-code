@@ -366,8 +366,41 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
   const SUIT_NAMES = ["Suit_Spade", "Suit_Heart", "Suit_Diamond", "Suit_Club"];
   const SUIT_SPIN_DIR = { Suit_Spade: 1, Suit_Heart: -1, Suit_Diamond: -1, Suit_Club: 1 };
 
+  /* ---------- Solo 3D Challenge Suit Mode (/card/* & challenge apps) ---------- */
+  const pageType = document.body.dataset.page || "";
+  const activeSuitKey = (document.body.dataset.suit || "").toLowerCase();
+  const SUIT_MAP = {
+    spades: "Suit_Spade",
+    hearts: "Suit_Heart",
+    diamonds: "Suit_Diamond",
+    clubs: "Suit_Club",
+  };
+  const soloSuitName =
+    (pageType === "card" || pageType === "challenge") && SUIT_MAP[activeSuitKey]
+      ? SUIT_MAP[activeSuitKey]
+      : null;
+  const isSoloMode = Boolean(soloSuitName);
+  let soloNode = null;
+  let grabPivot = null;
+  let isGrabbing = false;
+  let lastGrabX = 0;
+  let lastGrabY = 0;
+  let grabRotX = 0;
+  let grabRotY = 0;
+  let grabVelX = 0;
+  let grabVelY = 0;
+  let dragHintEl = null;
+
+  if (isSoloMode) {
+    document.body.classList.add("is-suit-solo");
+    dragHintEl = document.createElement("div");
+    dragHintEl.className = "suit-drag-hint";
+    dragHintEl.innerHTML = '<span class="dot"></span><span>Drag to rotate ' + activeSuitKey.slice(0, -1).toUpperCase() + ' 3D model</span>';
+    document.body.appendChild(dragHintEl);
+  }
+
   /* ---------- 3D Portal-Opening Intro State (/dashboard only) ---------- */
-  const isDashIntro = document.body.dataset.page === "dashboard" && !reduceMotion;
+  const isDashIntro = pageType === "dashboard" && !reduceMotion;
   const INTRO_DURATION = 2.15;
   let introActive = isDashIntro;
   let introElapsed = 0;
@@ -423,6 +456,10 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
     const pm = new THREE.MeshPhysicalMaterial({
       name: orig.name,
       color: orig.color ? orig.color.clone() : new THREE.Color(0xffffff),
+      map: orig.map || null,
+      emissiveMap: orig.emissiveMap || null,
+      normalMap: orig.normalMap || null,
+      normalScale: orig.normalScale ? orig.normalScale.clone() : new THREE.Vector2(1, 1),
       metalness: opts.metalness != null ? opts.metalness : (orig.metalness != null ? orig.metalness : 0.92),
       roughness: opts.roughness != null ? opts.roughness : (orig.roughness != null ? orig.roughness : 0.18),
       emissive: orig.emissive ? orig.emissive.clone() : new THREE.Color(0x000000),
@@ -468,10 +505,10 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
           m.emissiveIntensity = 0.88;
         } else if (name.includes("Portal_")) {
           m.emissiveIntensity = name.includes("Core") ? 0.92 : 0.64;
-        } else if (name.includes("Mat_Suit_Black")) {
-          obj.material = upgradeToClearcoat(m, { metalness: 0.99, roughness: 0.14, clearcoat: 1.0, clearcoatRoughness: 0.058, emissiveIntensity: 0.28, envMapIntensity: 3.1 });
-        } else if (name.includes("Mat_Suit_Red")) {
-          obj.material = upgradeToClearcoat(m, { metalness: 0.96, roughness: 0.15, clearcoat: 1.0, clearcoatRoughness: 0.058, emissiveIntensity: 0.42, envMapIntensity: 3.0 });
+        } else if (name.includes("Mat_Suit_Spade") || name.includes("Mat_Suit_Club") || name.includes("Mat_Suit_Black")) {
+          obj.material = upgradeToClearcoat(m, { metalness: 0.96, roughness: 0.14, clearcoat: 1.0, clearcoatRoughness: 0.052, emissiveIntensity: 1.35, envMapIntensity: 3.1 });
+        } else if (name.includes("Mat_Suit_Heart") || name.includes("Mat_Suit_Diamond") || name.includes("Mat_Suit_Red")) {
+          obj.material = upgradeToClearcoat(m, { metalness: 0.92, roughness: 0.15, clearcoat: 1.0, clearcoatRoughness: 0.052, emissiveIntensity: 1.25, envMapIntensity: 3.0 });
         } else if (name.includes("Mat_Rim_")) {
           obj.material = upgradeToClearcoat(m, { metalness: 1.0, roughness: 0.11, clearcoat: 1.0, clearcoatRoughness: 0.042, envMapIntensity: 3.2 });
         } else if (name.includes("Mat_Bolt_")) {
@@ -522,35 +559,85 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
         stage.add(core);
       }
 
-      SUIT_NAMES.forEach((name, idx) => {
-        const node = glbRoot.getObjectByName(name);
-        if (!node) return;
-        const baseMats = [];
-        node.traverse((child) => {
-          if (child.isMesh) {
-            child.userData.suitIdx = idx;
-            rayTargets.push(child);
-            if (child.material && child.material.name && child.material.name.includes("Mat_Suit_")) {
-              const cloned = child.material.clone();
-              child.material = cloned;
-              baseMats.push({ mat: cloned, baseEm: cloned.emissiveIntensity || 0.5 });
-            }
+      if (isSoloMode) {
+        // Keep the full background portal exactly the same; center ONLY this challenge's 3D suit slightly smaller
+        grabPivot = new THREE.Group();
+        grabPivot.position.set(0, 0.2, 0.65);
+        stage.add(grabPivot);
+
+        SUIT_NAMES.forEach((name, idx) => {
+          const node = glbRoot.getObjectByName(name);
+          if (!node) return;
+          if (name !== soloSuitName) {
+            node.visible = false;
+            return;
           }
+          // Reparent directly under grabPivot, restoring upright orientation facing +Z
+          node.parent.remove(node);
+          node.position.set(0, 0, 0);
+          node.rotation.set(Math.PI / 2, 0, 0);
+          const sScale = 1.48;
+          node.scale.set(sScale, sScale, sScale);
+          grabPivot.add(node);
+          soloNode = node;
+
+          const baseMats = [];
+          node.traverse((child) => {
+            if (child.isMesh) {
+              child.userData.suitIdx = idx;
+              rayTargets.push(child);
+              if (child.material && child.material.name && child.material.name.includes("Mat_Suit_")) {
+                const cloned = child.material.clone();
+                child.material = cloned;
+                baseMats.push({ mat: cloned, baseEm: cloned.emissiveIntensity || 0.4 });
+              }
+            }
+          });
+          suitObjects.push({
+            name,
+            idx,
+            node,
+            basePos: node.position.clone(),
+            baseRot: node.rotation.clone(),
+            baseScale: node.scale.clone(),
+            spinDir: 1,
+            hover: 0,
+            target: 0,
+            flash: 0,
+            mats: baseMats,
+          });
         });
-        suitObjects.push({
-          name,
-          idx,
-          node,
-          basePos: node.position.clone(),
-          baseRot: node.rotation.clone(),
-          baseScale: node.scale.clone(),
-          spinDir: SUIT_SPIN_DIR[name] || 1,
-          hover: 0,
-          target: 0,
-          flash: 0,
-          mats: baseMats,
+      } else {
+        SUIT_NAMES.forEach((name, idx) => {
+          const node = glbRoot.getObjectByName(name);
+          if (!node) return;
+          const baseMats = [];
+          node.traverse((child) => {
+            if (child.isMesh) {
+              child.userData.suitIdx = idx;
+              rayTargets.push(child);
+              if (child.material && child.material.name && child.material.name.includes("Mat_Suit_")) {
+                const cloned = child.material.clone();
+                child.material = cloned;
+                baseMats.push({ mat: cloned, baseEm: cloned.emissiveIntensity || 0.5 });
+              }
+            }
+          });
+          suitObjects.push({
+            name,
+            idx,
+            node,
+            basePos: node.position.clone(),
+            baseRot: node.rotation.clone(),
+            baseScale: node.scale.clone(),
+            spinDir: SUIT_SPIN_DIR[name] || 1,
+            hover: 0,
+            target: 0,
+            flash: 0,
+            mats: baseMats,
+          });
         });
-      });
+      }
     },
     undefined,
     (err) => {
@@ -589,17 +676,48 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
   let mouseActiveSmooth = 0;
   const raycaster = new THREE.Raycaster();
 
+  function canGrabAtTarget(target) {
+    if (!target || target.nodeType !== 1) return true;
+    // Never hijack clicks/drags on interactive UI, forms, or readable text
+    return !target.closest("a, button, input, textarea, select, label, form, .topbar, pre, code, p, h1, h2, h3, li, .chip, .description");
+  }
+
+  function isPointerOverSuit(nx, ny) {
+    if (!rayTargets.length) return false;
+    stage.updateMatrixWorld(true);
+    raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    return raycaster.intersectObjects(rayTargets, false).length > 0;
+  }
+
   window.addEventListener(
     "pointermove",
     (ev) => {
       pointer.x = (ev.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
       pointer.y = -(ev.clientY / Math.max(window.innerHeight, 1)) * 2 + 1;
       pointerActive = true;
+      if (isSoloMode && isGrabbing) {
+        const dx = ev.clientX - lastGrabX;
+        const dy = ev.clientY - lastGrabY;
+        lastGrabX = ev.clientX;
+        lastGrabY = ev.clientY;
+        grabVelY = dx * 0.0085;
+        grabVelX = dy * 0.0085;
+        grabRotY += grabVelY;
+        grabRotX += grabVelX;
+      }
     },
     { passive: true }
   );
-  window.addEventListener("pointerleave", () => { pointerActive = false; });
-  window.addEventListener("blur", () => { pointerActive = false; });
+  const stopGrab = () => {
+    if (isGrabbing) {
+      isGrabbing = false;
+      document.body.classList.remove("is-suit-grabbing");
+    }
+  };
+  window.addEventListener("pointerup", stopGrab, { passive: true });
+  window.addEventListener("pointercancel", stopGrab, { passive: true });
+  window.addEventListener("pointerleave", () => { pointerActive = false; stopGrab(); });
+  window.addEventListener("blur", () => { pointerActive = false; stopGrab(); });
 
   window.addEventListener(
     "pointerdown",
@@ -607,6 +725,20 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
       if (introActive) {
         finishIntro();
         return;
+      }
+      if (isSoloMode && canGrabAtTarget(ev.target)) {
+        const nx = (ev.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
+        const ny = -(ev.clientY / Math.max(window.innerHeight, 1)) * 2 + 1;
+        if (isPointerOverSuit(nx, ny)) {
+          isGrabbing = true;
+          lastGrabX = ev.clientX;
+          lastGrabY = ev.clientY;
+          grabVelX = 0;
+          grabVelY = 0;
+          document.body.classList.add("is-suit-grabbing");
+          if (dragHintEl) dragHintEl.classList.add("is-used");
+          return;
+        }
       }
       if (reduceMotion) return;
       const nx = (ev.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
@@ -756,7 +888,7 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
     // Raycast hover over the 4 sculpted suits + track exact reflection glow spot
     for (const s of suitObjects) s.target = 0;
     hoverGlowTarget = 0;
-    if (!portalBurstActive && pointerActive && rayTargets.length) {
+    if (!portalBurstActive && !isGrabbing && pointerActive && rayTargets.length) {
       stage.updateMatrixWorld(true);
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(rayTargets, false);
@@ -782,8 +914,32 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
       hoverLight.color.lerp(hoverColorTarget, 0.18);
     }
     hoverLight.intensity = hoverGlowLevel * 2.2;
+    if (isSoloMode) {
+      document.body.classList.toggle("is-suit-over", hoverGlowTarget > 0.5 && !isGrabbing);
+    }
 
-    for (const s of suitObjects) {
+    if (isSoloMode) {
+      // Keep full portal animating behind the centered grabbable challenge suit
+      if (!isGrabbing) {
+        grabRotY += grabVelY;
+        grabRotX += grabVelX;
+        grabVelY *= 0.93;
+        grabVelX *= 0.93;
+        if (!reduceMotion && Math.abs(grabVelY) < 0.0005 && Math.abs(grabVelX) < 0.0005) {
+          grabRotY += dt * 0.14;
+        }
+      }
+      if (grabPivot) {
+        const bob = reduceMotion ? 0 : Math.sin(t * 0.9) * 0.04;
+        grabPivot.position.y = 0.2 + bob;
+        grabPivot.rotation.set(grabRotX, grabRotY, 0);
+      }
+      for (const s of suitObjects) {
+        s.hover += (s.target - s.hover) * 0.12;
+        const sc = 1 + s.hover * 0.06;
+        s.node.scale.set(s.baseScale.x * sc, s.baseScale.y * sc, s.baseScale.z * sc);
+      }
+    } else for (const s of suitObjects) {
       s.hover += (s.target - s.hover) * 0.12;
       s.flash *= Math.pow(0.06, dt);
       if (s.flash < 0.005) s.flash = 0;

@@ -1,84 +1,196 @@
+x-hardening: &hardening
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 128
+  mem_limit: 256m
+  cpus: 0.5
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
 x-app: &app
-  build: .
+  build:
+    context: .
+  image: borderland-protocol:hardened
   restart: unless-stopped
+  user: "10001:10001"
+  <<: *hardening
   environment:
-    SECRET_KEY: ${SECRET_KEY:-borderland-dev-secret-change-me}
-    ADMIN_PASSWORD: ${ADMIN_PASSWORD:-borderland-admin}
+    PYTHONDONTWRITEBYTECODE: "1"
+    PYTHONUNBUFFERED: "1"
+    BORDERLAND_DATA_DIR: /app/data
 
 services:
   platform:
     <<: *app
-    command: ["python", "run_platform.py"]
+    entrypoint: ["/usr/local/bin/borderland-platform-entrypoint"]
+    command:
+      - gunicorn
+      - --bind
+      - 0.0.0.0:5000
+      - --workers
+      - "1"
+      - --threads
+      - "8"
+      - --timeout
+      - "60"
+      - --no-control-socket
+      - --worker-tmp-dir
+      - /tmp
+      - --access-logfile
+      - "-"
+      - --error-logfile
+      - "-"
+      - "app:create_app()"
     ports:
-      - "${PLATFORM_PORT:-5000}:5000"
+      - "${BIND_ADDR:-127.0.0.1}:${PLATFORM_PORT:-5000}:5000"
     environment:
-      SECRET_KEY: ${SECRET_KEY:-borderland-dev-secret-change-me}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-borderland-admin}
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      BORDERLAND_DATA_DIR: /app/data
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
       ADMIN_TOTP_SECRET: ${ADMIN_TOTP_SECRET:-}
       ADMIN_TOTP_ISSUER: ${ADMIN_TOTP_ISSUER:-Borderland Protocol}
-      PORT: "5000"
-      CHALLENGE_URL_QUICK_INJECTION: http://localhost:5001
-      CHALLENGE_URL_PATCH_THE_HOLE: http://localhost:5002
-      CHALLENGE_URL_CHAIN_REACTION: http://localhost:5003
-      CHALLENGE_URL_FORTRESS: http://localhost:5004
-      CHALLENGE_URL_RELAY: http://localhost:5005
-      CHALLENGE_URL_ASSEMBLY_LINE: http://localhost:5006
-      CHALLENGE_URL_LOGIC_GATE: http://localhost:5007
-      CHALLENGE_URL_PHISH_OR_REAL: http://localhost:5008
+      CHALLENGE_URL_QUICK_INJECTION: ${CHALLENGE_URL_QUICK_INJECTION:-http://localhost:5001}
+      CHALLENGE_URL_CHAIN_REACTION: ${CHALLENGE_URL_CHAIN_REACTION:-http://localhost:5003}
+      CHALLENGE_URL_RELAY: ${CHALLENGE_URL_RELAY:-http://localhost:5005}
+      CHALLENGE_URL_LOGIC_GATE: ${CHALLENGE_URL_LOGIC_GATE:-http://localhost:5007}
+      CHALLENGE_URL_PHISH_OR_REAL: ${CHALLENGE_URL_PHISH_OR_REAL:-http://localhost:5008}
+    volumes:
+      - platform_data:/app/data
+    networks:
+      - platform_net
     depends_on:
       - quick_injection
-      - patch_the_hole
       - chain_reaction
-      - fortress
       - relay
-      - assembly_line
       - logic_gate
       - phish_or_real
 
   quick_injection:
     <<: *app
-    command: ["python", "-m", "challenges.spades.quick_injection.app"]
-    ports: ["5001:5001"]
-    environment: {PORT: "5001"}
-
-  patch_the_hole:
-    <<: *app
-    command: ["python", "-m", "challenges.spades.patch_the_hole.app"]
-    ports: ["5002:5002"]
-    environment: {PORT: "5002"}
+    command: ["gunicorn", "--bind", "0.0.0.0:5001", "--workers", "1", "--threads", "8", "--timeout", "60", "--no-control-socket", "--worker-tmp-dir", "/tmp", "challenges.spades.quick_injection.app:app"]
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:5001:5001"
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      BORDERLAND_DATA_DIR: /app/data
+      PLATFORM_PORT: ${PLATFORM_PORT:-5000}
+      PORT: "5001"
+    volumes:
+      - quick_injection_data:/app/data
+    networks:
+      - quick_injection_net
 
   chain_reaction:
     <<: *app
-    command: ["python", "-m", "challenges.spades.chain_reaction.app"]
-    ports: ["5003:5003"]
-    environment: {PORT: "5003"}
-
-  fortress:
-    <<: *app
-    command: ["python", "-m", "challenges.spades.fortress.app"]
-    ports: ["5004:5004"]
-    environment: {PORT: "5004"}
+    command: ["gunicorn", "--bind", "0.0.0.0:5003", "--workers", "1", "--threads", "8", "--timeout", "60", "--no-control-socket", "--worker-tmp-dir", "/tmp", "challenges.spades.chain_reaction.app:app"]
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:5003:5003"
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      BORDERLAND_DATA_DIR: /app/data
+      PLATFORM_PORT: ${PLATFORM_PORT:-5000}
+      PORT: "5003"
+    volumes:
+      - chain_reaction_data:/app/data
+    networks:
+      - chain_reaction_net
 
   relay:
     <<: *app
-    command: ["python", "-m", "challenges.clubs.relay.app"]
-    ports: ["5005:5005"]
-    environment: {PORT: "5005"}
-
-  assembly_line:
-    <<: *app
-    command: ["python", "-m", "challenges.clubs.assembly_line.app"]
-    ports: ["5006:5006"]
-    environment: {PORT: "5006"}
+    command: ["gunicorn", "--bind", "0.0.0.0:5005", "--workers", "1", "--threads", "8", "--timeout", "60", "--no-control-socket", "--worker-tmp-dir", "/tmp", "challenges.clubs.relay.app:app"]
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:5005:5005"
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      BORDERLAND_DATA_DIR: /app/data
+      PLATFORM_PORT: ${PLATFORM_PORT:-5000}
+      PORT: "5005"
+    volumes:
+      - relay_data:/app/data
+    networks:
+      - relay_net
 
   logic_gate:
     <<: *app
-    command: ["python", "-m", "challenges.diamonds.logic_gate.app"]
-    ports: ["5007:5007"]
-    environment: {PORT: "5007"}
+    command: ["gunicorn", "--bind", "0.0.0.0:5007", "--workers", "1", "--threads", "8", "--timeout", "60", "--no-control-socket", "--worker-tmp-dir", "/tmp", "challenges.diamonds.logic_gate.app:app"]
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:5007:5007"
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      BORDERLAND_DATA_DIR: /app/data
+      PLATFORM_PORT: ${PLATFORM_PORT:-5000}
+      PORT: "5007"
+    volumes:
+      - logic_gate_data:/app/data
+    networks:
+      - logic_gate_net
 
   phish_or_real:
     <<: *app
-    command: ["python", "-m", "challenges.hearts.phish_or_real.app"]
-    ports: ["5008:5008"]
-    environment: {PORT: "5008"}
+    command: ["gunicorn", "--bind", "0.0.0.0:5008", "--workers", "1", "--threads", "8", "--timeout", "60", "--no-control-socket", "--worker-tmp-dir", "/tmp", "challenges.hearts.phish_or_real.app:app"]
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:5008:5008"
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      BORDERLAND_DATA_DIR: /app/data
+      PLATFORM_PORT: ${PLATFORM_PORT:-5000}
+      PORT: "5008"
+    volumes:
+      - phish_or_real_data:/app/data
+    networks:
+      - phish_or_real_net
+
+networks:
+  platform_net:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.enable_icc: "false"
+  quick_injection_net:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.enable_icc: "false"
+  chain_reaction_net:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.enable_icc: "false"
+  relay_net:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.enable_icc: "false"
+  logic_gate_net:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.enable_icc: "false"
+  phish_or_real_net:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.enable_icc: "false"
+
+volumes:
+  platform_data:
+  quick_injection_data:
+  chain_reaction_data:
+  relay_data:
+  logic_gate_data:
+  phish_or_real_data:

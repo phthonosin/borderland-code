@@ -102,4 +102,7 @@ def visa_loss_minutes(value: int) -> int:
     return value
 
 
-PLATFORM_PORT = int(os.environ.get("PORT", "5000"))
+# Public port of the platform (used to build links from standalone challenge
+# apps). Challenge containers also set PORT for their own listen port, so do
+# not reuse PORT here.
+PLATFORM_PORT = int(os.environ.get("PLATFORM_PORT", "5000"))

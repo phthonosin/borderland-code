@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#000000">
   <title>{% block title %}Borderland Protocol{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='brand/borderland-favicon.svg') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=9">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=11">
   {% block head %}{% endblock %}
 </head>
-<body data-page="{% block page %}{% endblock %}" data-card-id="{% block card_id %}{% endblock %}">
+<body data-page="{% block page %}{% endblock %}" data-card-id="{% block card_id %}{% endblock %}" data-suit="{% block suit %}{% endblock %}">
   {% include "_symbols.html" %}
   <div class="fx" aria-hidden="true">
-    <canvas id="fx3d" class="fx-3d" data-glb="{{ url_for('static', filename='models/borderland_scene.glb') }}?v=7"></canvas>
+    <canvas id="fx3d" class="fx-3d" data-glb="{{ url_for('static', filename='models/borderland_scene.glb') }}?v=13"></canvas>
   </div>
 
   <header class="topbar">
@@ -40,7 +40,7 @@
   </main>
 
   <script src="{{ url_for('static', filename='app.js') }}?v=2" defer></script>
-  <script type="module" src="{{ url_for('static', filename='fx3d_glb.js') }}?v=10"></script>
+  <script type="module" src="{{ url_for('static', filename='fx3d_glb.js') }}?v=15"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

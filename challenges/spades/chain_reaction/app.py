@@ -83,8 +83,13 @@ def export():
     filename = request.args.get("file", "")
     if not filename:
         return page("Bad request", '<div class="bad">Missing file parameter.</div>'), 400
-    # Intentionally vulnerable: no path restriction beyond joining with backups dir.
-    path = os.path.join(BACKUP_DIR, filename)
+    # Intentionally vulnerable to traversal within this challenge's data folder
+    # (so ../chain_reaction_flag.txt is reachable), but confined there so the
+    # exploit cannot read the rest of the container filesystem or other files.
+    data_root = os.path.realpath(DATA_DIR)
+    path = os.path.realpath(os.path.join(BACKUP_DIR, filename))
+    if os.path.commonpath([data_root, path]) != data_root:
+        return page("Forbidden", '<div class="bad">403 Forbidden.</div>'), 403
     try:
         with open(path, encoding="utf-8") as fh:
             content = fh.read()

@@ -351,6 +351,9 @@ def team_points(conn, team_id: int, as_of=None) -> int:
     return sum(points_for(CARD_BY_ID[r["card_id"]]["value"]) for r in rows)
 
 
+KING_REQUIRED_CARDS = 3
+
+
 def cleared_suit_count(conn, team_id: int, suit: str) -> int:
     rows = conn.execute(
         "SELECT card_id FROM attempts WHERE team_id=? AND status='won'", (team_id,)
@@ -361,6 +364,20 @@ def cleared_suit_count(conn, team_id: int, suit: str) -> int:
         if CARD_BY_ID[r["card_id"]]["suit"] == suit
         and CARD_BY_ID[r["card_id"]]["kind"] == "number"
     )
+
+
+def cleared_number_count(conn, team_id: int) -> int:
+    """Number cards the team has cleared, regardless of suit or rank."""
+    rows = conn.execute(
+        "SELECT card_id FROM attempts WHERE team_id=? AND status='won'", (team_id,)
+    ).fetchall()
+    return sum(
+        1 for r in rows if CARD_BY_ID[r["card_id"]]["kind"] == "number"
+    )
+
+
+def king_unlocked(conn, team_id: int) -> bool:
+    return cleared_number_count(conn, team_id) >= KING_REQUIRED_CARDS
 
 
 # ------------------------------------------------------------- attempts
@@ -412,7 +429,19 @@ def start_card(conn, team_row, card_id: str, now: float):
 
     card_phase = CARD_PHASE_KIND[card["kind"]]
     if not phase_is_open(conn, card_phase, now):
-        raise GameError("This phase is not open.")
+        # A level opened early with its access code is playable before its
+        # scheduled phase starts. Ended phases still close the card.
+        early_code_open = False
+        start_time = event_start(conn)
+        if start_time is not None:
+            ps, _ = phase_bounds(start_time, card_phase)
+            early_code_open = (
+                now < ps
+                and level_code_required(conn, card_id, now)
+                and team_level_unlocked(conn, team_id, card_id)
+            )
+        if not early_code_open:
+            raise GameError("This phase is not open.")
 
     existing = conn.execute(
         "SELECT id FROM attempts WHERE team_id=? AND card_id=?", (team_id, card_id)
@@ -431,8 +460,8 @@ def start_card(conn, team_row, card_id: str, now: float):
     if level_code_required(conn, card_id, now) and not team_level_unlocked(conn, team_id, card_id):
         raise GameError("Locked: enter the level access code first.")
 
-    if card["kind"] == "king" and cleared_suit_count(conn, team_id, card["suit"]) < 3:
-        raise GameError("Locked: clear 3 number cards of this suit first.")
+    if card["kind"] == "king" and not king_unlocked(conn, team_id):
+        raise GameError("Locked: clear any 3 number cards first.")
 
     if card["kind"] == "joker":
         snap = ensure_joker_snapshot(conn, now)
@@ -656,6 +685,7 @@ def team_state(conn, team_row, now: float) -> dict:
     visa_raw_v = visa_raw_minutes(conn, team_id, now)
     eliminated = EVENT["visa_zero_mode"] == "hard" and visa_raw_v <= 0
     cleared = {suit: cleared_suit_count(conn, team_id, suit) for suit in SUITS}
+    cleared_number_cards = cleared_number_count(conn, team_id)
     code_rows = all_level_codes(conn)
     unlocked_cards = {
         r["card_id"]
@@ -705,9 +735,9 @@ def team_state(conn, team_row, now: float) -> dict:
 
         unlocked = True
         lock_reason = None
-        if card["kind"] == "king" and cleared[card["suit"]] < 3:
+        if card["kind"] == "king" and cleared_number_cards < KING_REQUIRED_CARDS:
             unlocked = False
-            lock_reason = "Clear 3 number cards of this suit first"
+            lock_reason = "Clear any 3 number cards first"
         if card["kind"] == "joker" and team_id not in finalist_ids:
             unlocked = False
             lock_reason = "Top 5 teams only"
@@ -724,7 +754,9 @@ def team_state(conn, team_row, now: float) -> dict:
             lock_reason = "Enter the level access code"
         elif not unlocked:
             status = "locked"
-        elif phase_status != "open":
+        elif phase_status != "open" and not (
+            phase_status == "upcoming" and code_required and code_unlocked
+        ):
             status = "closed" if phase_status == "ended" else "upcoming"
         elif eliminated:
             status = "eliminated"

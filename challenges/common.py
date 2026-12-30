@@ -1,5 +1,6 @@
 """Shared helpers for the small standalone challenge apps."""
 import html
+import inspect
 import json
 import os
 import sqlite3
@@ -27,10 +28,29 @@ def _platform_base_url() -> str:
     return f"http://localhost:{PLATFORM_PORT}"
 
 
-def page(title: str, body: str) -> str:
+def _detect_suit(suit: str = None) -> str:
+    """Detect which card suit this challenge belongs to from caller path."""
+    if suit:
+        s = suit.strip().lower()
+        if s in ("spades", "clubs", "diamonds", "hearts", "joker"):
+            return s
+    try:
+        for frame in inspect.stack()[1:6]:
+            fp = frame.filename.replace("\\", "/").lower()
+            for name in ("spades", "clubs", "diamonds", "hearts"):
+                if f"/challenges/{name}/" in fp:
+                    return name
+    except Exception:
+        pass
+    return ""
+
+
+def page(title: str, body: str, suit: str = None) -> str:
     """Wrap challenge content in the unified Borderland Protocol cyber-arena UI."""
     base = html.escape(_platform_base_url(), quote=True)
     safe_title = html.escape(title)
+    detected_suit = _detect_suit(suit)
+    suit_label = detected_suit.upper() if detected_suit else "NODE"
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -202,13 +222,14 @@ def page(title: str, body: str) -> str:
   }}
   .panel {{
     position: relative;
-    background: linear-gradient(160deg, rgba(20, 6, 9, 0.86), rgba(7, 2, 4, 0.92));
-    border: 1px solid var(--line);
+    background: linear-gradient(160deg, rgba(16, 4, 7, 0.36), rgba(6, 2, 4, 0.46));
+    border: 1px solid rgba(255, 76, 52, 0.38);
     border-radius: 4px;
     padding: 1.3rem 1.45rem;
     margin: 1.15rem 0;
-    backdrop-filter: blur(14px) saturate(1.15);
-    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(6px) saturate(1.1);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.72);
   }}
   .panel::before {{
     content: "";
@@ -249,13 +270,13 @@ def page(title: str, body: str) -> str:
 
   code, pre {{ font-family: var(--font-mono); }}
   pre {{
-    background: rgba(6, 2, 4, 0.92);
-    border: 1px solid rgba(255, 62, 42, 0.24);
+    background: rgba(6, 2, 4, 0.52);
+    border: 1px solid rgba(255, 62, 42, 0.28);
     border-left: 2.5px solid var(--accent);
     padding: 0.9rem 1rem;
     border-radius: 3px;
     overflow-x: auto;
-    color: #f2e4df;
+    color: #f5eae6;
     font-size: 0.84rem;
     line-height: 1.55;
   }}
@@ -367,15 +388,30 @@ def page(title: str, body: str) -> str:
     color: var(--muted);
     border-bottom-color: rgba(255, 68, 46, 0.34);
   }}
+  .suit-drag-hint {{
+    position: fixed; right: 1.25rem; bottom: 1.15rem; z-index: 25;
+    display: inline-flex; align-items: center; gap: 0.45rem;
+    padding: 0.34rem 0.72rem;
+    border: 1px solid rgba(255, 72, 48, 0.32); border-radius: 3px;
+    background: rgba(10, 3, 5, 0.72); backdrop-filter: blur(8px);
+    font-family: var(--font-mono); font-size: 0.58rem;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    color: rgba(255, 204, 192, 0.78); pointer-events: none;
+    transition: opacity 0.4s ease;
+  }}
+  .suit-drag-hint .dot {{ width: 5px; height: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }}
+  .suit-drag-hint.is-used {{ opacity: 0.3; }}
+  body.is-suit-over {{ cursor: grab; }}
+  body.is-suit-grabbing, body.is-suit-grabbing * {{ cursor: grabbing !important; user-select: none !important; }}
   @media (max-width: 640px) {{
     .topbar {{ flex-wrap: wrap; gap: 0.55rem; }}
     .panel {{ padding: 1.05rem 1.05rem; }}
   }}
 </style>
 </head>
-<body data-page="challenge">
+<body data-page="challenge" data-suit="{html.escape(detected_suit, quote=True)}">
   <div class="fx" aria-hidden="true">
-    <canvas id="fx3d" class="fx-3d" data-glb="{base}/static/models/borderland_scene.glb?v=7"></canvas>
+    <canvas id="fx3d" class="fx-3d" data-glb="{base}/static/models/borderland_scene.glb?v=13"></canvas>
   </div>
   <header class="topbar">
     <a class="brand" href="{base}/dashboard">
@@ -401,10 +437,10 @@ def page(title: str, body: str) -> str:
     <a class="nav-pill" href="{base}/dashboard"><span class="status-dot"></span>&larr; Arena Dashboard</a>
   </header>
   <main class="wrap">
-    <div class="challenge-kicker"><span class="status-dot"></span> CHALLENGE NODE // {safe_title}</div>
+    <div class="challenge-kicker"><span class="status-dot"></span> {suit_label} CHALLENGE // {safe_title}</div>
     {body}
   </main>
-  <script type="module" src="{base}/static/fx3d_glb.js?v=10"></script>
+  <script type="module" src="{base}/static/fx3d_glb.js?v=15"></script>
 </body>
 </html>"""
 
